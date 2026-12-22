@@ -258,11 +258,13 @@ export function ErrorState({ message, details, onRetry }: { message: string; det
 }
 
 /** GradientScaffold + AppTopBar: every screen sits in this. */
-export function Screen({ title, badge: titleBadge, actions, children }: { title: string; badge?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+export function Screen({ title, badge: titleBadge, actions, onBack, children }: { title: string; onBack?: () => void; badge?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   const theme = useTheme();
+  const isAr = useSettings((s) => s.lang === 'ar');
   return (
     <GradientBox colors={theme.dark ? gradients.appBackgroundDark : gradients.appBackground} style={{ flex: 1 }}>
       <Row style={{ height: 64, paddingHorizontal: space.lg }} gap={space.md}>
+        {onBack ? <IconButton icon={isAr ? 'arrow_forward' : 'arrow_back'} label={isAr ? 'رجوع' : 'Back'} onPress={onBack} /> : null}
         <GradientBox colors={gradients.primary} style={{ width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="point_of_sale" color="#FFFFFF" />
         </GradientBox>

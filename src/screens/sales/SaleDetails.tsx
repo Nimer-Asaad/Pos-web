@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { View } from 'react-native';
 
 import { fmtDateTime } from '@/core/dates';
 import { useT } from '@/core/i18n';
@@ -10,9 +10,10 @@ import { alpha, C, M } from '@/design/tokens';
 import { returnSale, saleLines, type SaleLine } from '@/domain/sales';
 import { sum } from '@/domain/util';
 import { previewSaleInvoice } from '@/printing';
-import { Button, Col, Divider, GradientBox, Icon, IconButton, Pair, Row, Txt } from '@/ui/basic';
+import { Button, Col, Divider, Pair, Row, Txt } from '@/ui/basic';
 import { Field } from '@/ui/forms';
 import { AlertDialog, showDialog, snack } from '@/ui/overlay';
+import { Info, Panel } from '@/ui/Panel';
 
 export const paymentColor = (type: string) => (({ Cash: C.green600, Card: C.blue600, Transfer: C.purple600, Credit: C.yellow600 }) as Record<string, string>)[type] ?? M.grey[500];
 
@@ -66,34 +67,23 @@ function ReturnForm({ saleId, lines, close }: { saleId: string; lines: SaleLine[
 function SaleDetails({ saleId, invoiceNumber, close }: { saleId: string; invoiceNumber: string; close: () => void }) {
   const { tr } = useT();
   const theme = useTheme();
-  const win = useWindowDimensions();
   const sale = useQuery((d) => d.get('sales', saleId), [saleId]);
   const lines = useQuery((d) => saleLines(d, saleId), [saleId]);
   const customer = useQuery((d) => d.get('customers', sale?.customerId), [sale]);
-  const info = (label: string, value: string) => (
-    <Row key={label} style={{ justifyContent: 'space-between' }}><Txt size={13} color={M.grey[600]}>{label}</Txt><Txt size={13} weight="600">{value}</Txt></Row>
-  );
   const cells = (values: string[], head: boolean) => (
     <Row style={{ padding: 8, borderTopWidth: head ? 0 : 1, borderTopColor: theme.border, backgroundColor: head ? theme.fill : undefined }}>
       {values.map((v, i) => <Txt key={i} size={head ? 12 : 13} weight={head ? '700' : i === 3 ? '600' : '400'} color={head ? theme.sub : undefined} center={i === 1 || i === 2} style={{ flex: i ? 1 : 3, ...(i === 3 ? { textAlign: 'right' } : null) }}>{v}</Txt>)}
     </Row>
   );
   return (
-    <View style={{ width: win.width < 820 ? win.width * 0.94 : 700, height: Math.min(600, Math.max(420, win.height * 0.88)), maxHeight: win.height, borderRadius: 16, overflow: 'hidden', backgroundColor: theme.dialog }}>
-      <GradientBox colors={[C.blue600, C.blue700]} style={{ padding: 16 }}>
-        <Row gap={8}>
-          <Icon name="receipt_long" color="#FFFFFF" />
-          <Txt size={18} weight="700" color="#FFFFFF" style={{ flex: 1 }}>{tr('تفاصيل الفاتورة', 'Invoice Details')}</Txt>
-          <IconButton icon="close" color="#FFFFFF" label={tr('إغلاق', 'Close')} onPress={close} />
-        </Row>
-      </GradientBox>
-      {!sale ? <Col flex={1} style={{ alignItems: 'center', justifyContent: 'center' }}><Txt>Invoice not found</Txt></Col> : (
-        <ScrollView contentContainerStyle={{ padding: 16 }}>
+    <Panel icon="receipt_long" title={tr('تفاصيل الفاتورة', 'Invoice Details')} close={close} width={700} height={[420, 600]}>
+      {!sale ? <Txt center style={{ padding: 48 }}>Invoice not found</Txt> : (
+        <>
           <Col gap={8}>
-            {info(tr('رقم الفاتورة', 'Invoice #'), invoiceNumber)}
-            {info(tr('التاريخ', 'Date'), fmtDateTime(new Date(sale.createdAt)))}
-            {info(tr('طريقة الدفع', 'Payment'), sale.paymentType)}
-            {sale.customerId !== null ? [info(tr('العميل', 'Customer'), customer?.name ?? tr('غير معروف', 'Unknown')), info(tr('الهاتف', 'Phone'), customer?.phone ?? '-')] : null}
+            <Info label={tr('رقم الفاتورة', 'Invoice #')} value={invoiceNumber} />
+            <Info label={tr('التاريخ', 'Date')} value={fmtDateTime(new Date(sale.createdAt))} />
+            <Info label={tr('طريقة الدفع', 'Payment')} value={sale.paymentType} />
+            {sale.customerId !== null ? <><Info label={tr('العميل', 'Customer')} value={customer?.name ?? tr('غير معروف', 'Unknown')} /><Info label={tr('الهاتف', 'Phone')} value={customer?.phone ?? '-'} /></> : null}
           </Col>
           <Divider style={{ marginVertical: 16 }} />
           <Txt v="mTitleMedium" weight="700">{tr('الأصناف', 'Items')}</Txt>
@@ -113,9 +103,9 @@ function SaleDetails({ saleId, invoiceNumber, close }: { saleId: string; invoice
               void previewSaleInvoice(saleId);
             }} />
           </Row>
-        </ScrollView>
+        </>
       )}
-    </View>
+    </Panel>
   );
 }
 
