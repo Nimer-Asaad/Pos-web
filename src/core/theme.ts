@@ -17,6 +17,8 @@ const light = {
   outline: C.blue600 as string,
   outlineText: C.blue600 as string,
   divider: C.borderLight as string,
+  /** Filled boxes and table heads (Flutter's surfaceContainer). */
+  fill: C.gray100 as string,
   error: '#EF4444',
 };
 
@@ -34,6 +36,7 @@ const dark: typeof light = {
   outline: C.darkBorder,
   outlineText: '#FFFFFF',
   divider: 'rgba(255,255,255,0.06)',
+  fill: C.darkInner,
   error: '#F87171',
 };
 

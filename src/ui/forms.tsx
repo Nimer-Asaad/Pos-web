@@ -26,6 +26,7 @@ type FieldProps = {
   disabled?: boolean;
   autoFocus?: boolean;
   onSubmit?: () => void;
+  onFocusChange?: (focused: boolean) => void;
   keyboard?: KeyboardTypeOptions;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -34,7 +35,7 @@ type FieldProps = {
   bare?: boolean;
 };
 
-export function Field({ label, value, onChange, hint, helper, error, icon, suffix, secure, money, digits, lines = 1, dense, disabled, autoFocus, onSubmit, keyboard, style, testID, center, bare }: FieldProps) {
+export function Field({ label, value, onChange, hint, helper, error, icon, suffix, secure, money, digits, lines = 1, dense, disabled, autoFocus, onSubmit, keyboard, style, testID, center, bare, onFocusChange }: FieldProps) {
   const theme = useTheme();
   const { isAr } = useT();
   const [focus, setFocus] = useState(false);
@@ -59,8 +60,8 @@ export function Field({ label, value, onChange, hint, helper, error, icon, suffi
             multiline={lines > 1}
             numberOfLines={lines}
             keyboardType={keyboard ?? (money ? 'decimal-pad' : digits ? 'number-pad' : 'default')}
-            onFocus={() => setFocus(true)}
-            onBlur={() => setFocus(false)}
+            onFocus={() => { setFocus(true); onFocusChange?.(true); }}
+            onBlur={() => { setFocus(false); onFocusChange?.(false); }}
             onSubmitEditing={onSubmit}
             style={{ color: disabled ? theme.sub : theme.text, fontFamily: fontFamily(), fontSize: 15, lineHeight: 22, paddingTop: label ? 0 : pad, paddingBottom: label ? (dense ? 4 : 8) : pad, paddingHorizontal: 0, minHeight: lines > 1 ? lines * 22 + 8 : undefined, textAlign: center ? 'center' : isAr ? 'right' : 'left', width: '100%', outlineStyle: 'none' } as never}
           />
@@ -264,5 +265,23 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
         );
       })}
     </Row>
+  );
+}
+
+/** Autocomplete: free text with suggestions under it while typing. */
+export function Suggest({ options, value, onChange, ...field }: Omit<FieldProps, 'suffix' | 'onFocusChange'> & { options: string[] }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const shown = options.filter((o) => o.toLowerCase().includes(value.toLowerCase()) && o !== value);
+  return (
+    <Col>
+      {/* The delay lets a tap on a suggestion land before the list goes away. */}
+      <Field {...field} value={value} onChange={onChange} suffix={<Icon name="arrow_drop_down" color={theme.sub} />} onFocusChange={(on) => (on ? setOpen(true) : setTimeout(() => setOpen(false), 200))} />
+      {open && shown.length ? (
+        <View style={{ marginTop: 4, borderRadius: radius.xs, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.dialog }}>
+          {shown.map((o) => <Tap key={o} label={o} onPress={() => { onChange(o); setOpen(false); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }}><Txt>{o}</Txt></Tap>)}
+        </View>
+      ) : null}
+    </Col>
   );
 }
