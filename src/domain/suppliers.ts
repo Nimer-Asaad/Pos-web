@@ -108,7 +108,8 @@ export function returnPurchase(tx: Tx, a: { purchaseId: string; supplierId: stri
 }
 
 export type PurchaseLine = { item: PurchaseItem; product: Product };
-export type PurchaseDetails = { purchase: Purchase; supplier?: Supplier; lines: PurchaseLine[]; returned: Map<string, number> };
+export type PurchaseDetails = { purchase: Purchase; supplier?: Supplier; lines: PurchaseLine[]; returned: Map<string, number>; returnedTotal: number; discount: number; balance: number };
+
 
 export function purchaseDetails(db: Reader, id: string): PurchaseDetails | null {
   const purchase = db.get('purchases', id);
@@ -117,7 +118,12 @@ export function purchaseDetails(db: Reader, id: string): PurchaseDetails | null 
     const product = db.get('products', item.productId);
     return product ? [{ item, product }] : [];
   });
-  return { purchase, supplier: db.get('suppliers', purchase.supplierId), lines, returned: returnedQty(db, id) };
+  const back = returnedTotal(db, id);
+  const discount = purchase.discount + sum(db.where('purchasePayments', 'purchaseId', id), (x) => x.discount);
+  return {
+    purchase, supplier: db.get('suppliers', purchase.supplierId), lines, returned: returnedQty(db, id),
+    returnedTotal: back, discount, balance: purchase.total - back - discount - purchase.paid,
+  };
 }
 
 export const purchasesOf = (db: Reader, supplierId: string) => newestFirst(db.where('purchases', 'supplierId', supplierId), createdAt).map((p) => purchaseDetails(db, p.id)!);

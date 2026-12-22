@@ -26,7 +26,7 @@ function Figure({ icon, label, value, color }: { icon: IconName; label: string; 
 }
 
 export function SalesInvoicesScreen() {
-  const { tr, isAr } = useT();
+  const { tr, word, isAr } = useT();
   const theme = useTheme();
   const { date } = useFilter();
   // The day is picked out of the last 100 sales, as in the original.
@@ -55,7 +55,7 @@ export function SalesInvoicesScreen() {
           </Col>
           <Col gap={4} style={{ alignItems: 'flex-end' }}>
             <Txt size={16} weight="700">{formatMoney(sale.total)}</Txt>
-            <PaymentBadge label={sale.paymentType} color={paymentColor(sale.paymentType)} />
+            <PaymentBadge label={word(sale.paymentType)} color={paymentColor(sale.paymentType)} />
           </Col>
           <Icon name={isAr ? 'chevron_left' : 'chevron_right'} color={M.grey[400]} />
         </Row>

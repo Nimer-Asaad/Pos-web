@@ -1,6 +1,7 @@
 import { roundHalfAway } from '@/core/money';
 import type { Product, Repair, Sale } from '@/data/schema';
 import type { Reader } from '@/data/store';
+import { MANUAL_COUNT } from './products';
 import { repairProfit } from './repairs';
 import { saleLines } from './sales';
 import { sideRevenueIn } from './services';
@@ -97,19 +98,19 @@ export const inMaintenance = (db: Reader) => db.all('repairs').filter((r) => r.s
 export const lowStock = (db: Reader, threshold: number): Product[] => db.all('products').filter((p) => p.qty <= threshold).sort((a, b) => a.qty - b.qty);
 export const overdueRepairs = (db: Reader, before: number): Repair[] => oldestFirst(openRepairs(db).filter((r) => r.createdAt < before), createdAt).slice(0, 5);
 
-/** Cost, at today's cost price, of everything that left the stock. */
+/** Cost, at today's cost price, of everything that left the stock. Correcting a count by hand is not a withdrawal. */
 export const withdrawnCapital = (db: Reader, p: Period) =>
-  sum(within(db.all('stockMovements'), p).filter((m) => m.type === 'out'), (m) => Math.abs(m.qtyDelta) * (db.get('products', m.productId)?.costPrice ?? 0));
+  sum(within(db.all('stockMovements'), p).filter((m) => m.type === 'out' && m.reason !== MANUAL_COUNT), (m) => Math.abs(m.qtyDelta) * (db.get('products', m.productId)?.costPrice ?? 0));
 
 export type DashboardData = { orders: number; sales: number; ordersProfit: number; repairs: number; repairsProfit: number; sideRevenue: number; totalProfit: number };
 
 export function dashboard(db: Reader, p: Period): DashboardData {
   const s = salesSummary(db, p);
   const ordersProfit = profitBreakdown(db, p).totalProfit;
-  const repairs = within(db.all('repairs'), p);
-  // Reversed repairs count here and not in the reports, as in the original.
-  const profit = sum(repairs, (r) => repairProfit(db, r));
-  return { orders: s.count, sales: s.total, ordersProfit, repairs: repairs.length, repairsProfit: profit, sideRevenue: sideRevenueProfit(db, p), totalProfit: ordersProfit + profit };
+  const repairs = within(db.all('repairs'), p).filter((r) => r.transactionStatus === 'normal');
+  const profit = repairsProfit(db, p);
+  const sideRevenue = sideRevenueProfit(db, p);
+  return { orders: s.count, sales: s.total, ordersProfit, repairs: repairs.length, repairsProfit: profit, sideRevenue, totalProfit: ordersProfit + profit + sideRevenue };
 }
 
 export type TransactionType = 'sale' | 'repair' | 'telelink' | 'electricity' | 'programTopup' | 'service' | 'farahnet' | 'wallet' | 'siderevenue';

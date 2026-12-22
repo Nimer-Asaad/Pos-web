@@ -5,6 +5,7 @@ import {
   type StyleProp, type TextProps, type TextStyle, type ViewProps, type ViewStyle,
 } from 'react-native';
 
+import { trNow } from '@/core/i18n';
 import { useSettings } from '@/core/settings';
 import { useTheme } from '@/core/theme';
 import { alpha, C, gradients, M, radius, space, textStyles, type TextVariant } from '@/design/tokens';
@@ -239,7 +240,7 @@ export function ErrorState({ message, details, onRetry }: { message: string; det
       <Icon name="error_outline" size={64} color={M.red[400]} />
       <Gap h={16} />
       <Txt v="mTitleLarge" weight="700" color={M.red[600]} center>فشل التحميل</Txt>
-      <Txt v="mTitleMedium" color={M.red[600]} center>Load Failed</Txt>
+      <Txt v="mTitleMedium" color={M.red[600]} center>{trNow('فشل التحميل', 'Load Failed')}</Txt>
       <Gap h={12} />
       <View style={{ padding: 12, borderRadius: 8, borderWidth: 1, borderColor: M.red[300], backgroundColor: dark ? alpha(M.red[900], 0.2) : M.red[50] }}>
         <Txt color={M.red[700]} center>{message}</Txt>

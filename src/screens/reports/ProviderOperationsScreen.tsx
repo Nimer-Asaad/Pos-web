@@ -22,7 +22,7 @@ const groups: Record<OperationGroup, { ar: string; en: string; icon: IconName }>
 };
 
 export function ProviderOperationsScreen() {
-  const { tr, isAr } = useT();
+  const { tr, isAr, describe } = useT();
   const theme = useTheme();
   const [group, setGroup] = useState<OperationGroup>('telelink');
   const [day, setDay] = useState(() => new Date());
@@ -73,7 +73,7 @@ export function ProviderOperationsScreen() {
                   <Col flex={1} style={{ minWidth: 0 }}>
                     <Txt v="mBodyLarge" weight="700">{x.customerName?.trim() ? x.customerName : tr('بدون اسم', 'No Name')}</Txt>
                     <Txt color={theme.sub} style={{ marginTop: 4 }}>{fmtDateTime(new Date(x.createdAt))}</Txt>
-                    {x.description?.trim() ? <Txt color={theme.sub} lines={1}>{x.description}</Txt> : null}
+                    {x.description?.trim() ? <Txt color={theme.sub} lines={1}>{describe(x.description)}</Txt> : null}
                   </Col>
                   <Txt v="mTitleMedium" weight="700" color={C.blue600}>{formatMoney(x.amount)}</Txt>
                 </Row>

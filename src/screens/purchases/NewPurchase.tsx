@@ -19,22 +19,23 @@ const lineTotal = (l: Line) => parseCount(l.qty) * parseMoney(l.cost);
 
 function LineRow({ line, narrow, onChange, onRemove }: { line: Line; narrow: boolean; onChange: (change: Partial<Line>) => void; onRemove: () => void }) {
   const theme = useTheme();
+  const { tr } = useT();
   const choose = async () => {
     const p = await pickProduct();
     if (p) onChange({ productId: p.id, name: p.name, ...(parseMoney(line.cost) === 0 && { cost: (p.costPrice / 100).toFixed(2) }) });
   };
   return (
     <Row gap={8} style={{ padding: 8, borderWidth: 1, borderColor: theme.border, borderRadius: 8, flexWrap: narrow ? 'wrap' : 'nowrap' }}>
-      <Tap testID="line-product" label={line.name || 'Select'} onPress={() => void choose()} style={{ flexGrow: 1, flexBasis: narrow ? '100%' : 0, padding: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 8 }}>
+      <Tap testID="line-product" label={line.name || tr('اختر', 'Select')} onPress={() => void choose()} style={{ flexGrow: 1, flexBasis: narrow ? '100%' : 0, padding: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 8 }}>
         <Row gap={8}>
           <Icon name={line.productId ? 'check_circle' : 'search'} size={20} color={line.productId ? M.green[500] : M.grey[500]} />
-          <Txt size={13} color={line.name ? undefined : M.grey[600]} style={{ flex: 1 }}>{line.name || 'Select'}</Txt>
+          <Txt size={13} color={line.name ? undefined : M.grey[600]} style={{ flex: 1 }}>{line.name || tr('اختر', 'Select')}</Txt>
         </Row>
       </Tap>
-      <Field testID="line-qty" dense digits label="Qty" style={{ width: 80 }} value={line.qty} onChange={(qty) => onChange({ qty })} />
-      <Field testID="line-cost" dense money suffix="₪" label="Unit Cost" style={{ width: 110 }} value={line.cost} onChange={(cost) => onChange({ cost })} />
+      <Field testID="line-qty" dense digits label={tr('الكمية', 'Qty')} style={{ width: 80 }} value={line.qty} onChange={(qty) => onChange({ qty })} />
+      <Field testID="line-cost" dense money suffix="₪" label={tr('سعر الوحدة', 'Unit Cost')} style={{ width: 110 }} value={line.cost} onChange={(cost) => onChange({ cost })} />
       <Txt size={13} weight="700" style={{ minWidth: 80 }}>{formatMoney(lineTotal(line))}</Txt>
-      <IconButton icon="delete" size={20} color={M.red[500]} label="Remove" onPress={onRemove} />
+      <IconButton icon="delete" size={20} color={M.red[500]} label={tr('حذف', 'Remove')} onPress={onRemove} />
     </Row>
   );
 }
@@ -54,16 +55,16 @@ function NewPurchase({ close }: { close: () => void }) {
   const remaining = afterDiscount - parseMoney(paid);
 
   const save = async () => {
-    if (!lines.length) return snack('Add at least one item');
+    if (!lines.length) return snack(tr('أضف صنفاً واحداً على الأقل', 'Add at least one item'));
     const items = lines.map((l) => ({ productId: l.productId, qty: parseCount(l.qty), unitCost: parseMoney(l.cost), lineTotal: lineTotal(l) }));
-    if (items.some((i) => !i.productId || i.qty <= 0 || i.unitCost <= 0)) return snack('Please fill all item details');
+    if (items.some((i) => !i.productId || i.qty <= 0 || i.unitCost <= 0)) return snack(tr('عبّئ تفاصيل كل الأصناف', 'Please fill all item details'));
     setSaving(true);
     try {
       await db.tx((tx) => createPurchase(tx, { supplierId, invoiceNumber: number || null, items, paid: parseMoney(paid), discount: parseMoney(discount) }));
       close();
-      snack('Purchase created successfully');
+      snack(tr('تم حفظ الفاتورة بنجاح', 'Purchase created successfully'));
     } catch (e) {
-      snack(`Failed: ${String(e)}`);
+      snack(`${tr('خطأ', 'Failed')}: ${String(e)}`);
       setSaving(false);
     }
   };
@@ -74,7 +75,7 @@ function NewPurchase({ close }: { close: () => void }) {
       <Button testID="purchase-save" style={{ flex: 1 }} label={tr('حفظ', 'Save')} loading={saving} onPress={() => void save()} />
     </>}>
       <Row gap={16}>
-        <Select testID="purchase-supplier" style={{ flex: 1 }} label="المورد (Optional)" value={supplierId} onChange={setSupplierId} options={[{ value: null, label: tr('بدون مورد', 'No supplier') }, ...suppliers.map((s) => ({ value: s.id, label: s.name }))]} />
+        <Select testID="purchase-supplier" style={{ flex: 1 }} label={tr('المورد (اختياري)', 'Supplier (Optional)')} value={supplierId} onChange={setSupplierId} options={[{ value: null, label: tr('بدون مورد', 'No supplier') }, ...suppliers.map((s) => ({ value: s.id, label: s.name }))]} />
         <Field style={{ flex: 1 }} label={tr('رقم الفاتورة', 'Invoice Number')} value={number} onChange={setNumber} />
       </Row>
       <Divider style={{ marginVertical: 16 }} />

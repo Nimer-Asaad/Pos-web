@@ -26,11 +26,29 @@ export function onSignedOut(cb: () => void) {
   return () => void listeners.delete(cb);
 }
 
+let online = true;
+const watchers = new Set<() => void>();
+/** Whether the last request reached the server. */
+export const isOnline = () => online;
+export function onOnline(cb: () => void) {
+  watchers.add(cb);
+  return () => void watchers.delete(cb);
+}
+function setOnline(now: boolean) {
+  if (now === online) return;
+  online = now;
+  watchers.forEach((w) => w());
+}
+
 const plain = makeCall(base);
 export const call: Call = async (path, body) => {
   try {
-    return await plain(path, body);
+    const answer = await plain(path, body);
+    setOnline(true);
+    return answer;
   } catch (e) {
+    // Anything but an answer of the server itself means it was not reached.
+    setOnline(e instanceof ApiError && ![502, 503, 504].includes(e.status));
     if (e instanceof ApiError && e.status === 401 && path !== 'login') listeners.forEach((l) => l());
     throw e;
   }
@@ -41,5 +59,7 @@ export function listen(cb: () => void): () => void {
   if (typeof EventSource === 'undefined') return () => {};
   const events = new EventSource(`${base}/watch`);
   events.onmessage = cb;
+  events.onopen = () => setOnline(true);
+  events.onerror = () => setOnline(false);
   return () => events.close();
 }

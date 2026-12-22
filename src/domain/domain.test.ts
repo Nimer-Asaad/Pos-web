@@ -3,10 +3,10 @@ import type { NewRow } from '@/data/schema';
 import { seedDemo } from '@/data/seed';
 import { Store, type Tx } from '@/data/store';
 import { customerHistory, recordPayment, upsertCustomer } from './customers';
-import { openDebtGroups, payDebts } from './debts';
-import { addProductWithStock, adjustStock, createProductWithSupplier, deleteProduct } from './products';
+import { openDebtByCustomer, openDebtGroups, payDebts } from './debts';
+import { addProductWithStock, adjustStock, createProductWithSupplier, deleteProduct, updateProduct } from './products';
 import { addRepairPart, deleteRepair, deliverRepair, receiveRepair, removeRepairPart, repairLines } from './repairs';
-import { allProfits, dashboard, inMaintenance, operationsOf, profitBreakdown, salesSummary, topParts, transactions } from './reports';
+import { allProfits, dashboard, inMaintenance, operationsOf, profitBreakdown, salesSummary, topParts, transactions, withdrawnCapital } from './reports';
 import { reverse, undoReverse } from './reversal';
 import { belowCost, changeDue, checkoutSale, discountProblem, invoiceNumbers, returnSale } from './sales';
 import { addElectricity, addFarahnet, addService, addSideRevenue, addTelelink, dailyInventory, saveDailyInventory, serviceMargin, serviceTotals, serviceTypeOf, telelinkProfit, today } from './services';
@@ -137,15 +137,20 @@ describe('sales', () => {
     await expect(sell({ items: [] })).rejects.toThrow('Cart is empty');
   });
 
-  test('a partial return leaves the sale, a full one removes it', async () => {
+  test('returned pieces come off the invoice and its debt, and an empty invoice goes', async () => {
     const id = await sell();
     const line = db.where('saleItems', 'saleId', id)[0]!.id;
     const back = (n: number) => db.tx((tx) => returnSale(tx, id, [{ saleItemId: line, qty: n }]));
     await expect(back(3)).rejects.toThrow('exceeds');
-    expect(await back(1)).toBe(10000);
-    expect([qty('p'), balance(c), db.all('sales').length, db.all('debts').length]).toEqual([9, 4000, 1, 1]);
+    // Two at 100.00 with 10.00 off and 50.00 paid: one is worth 95.00, all of it off the debt of 140.00.
+    expect(await back(1)).toEqual({ discount: 500, refund: 9500, offDebt: 9500, cash: 0 });
+    expect([qty('p'), openDebtByCustomer(db).get(c)]).toEqual([9, 4500]);
+    expect(db.get('sales', id)).toMatchObject({ total: 9500, discount: 500, paid: 5000 });
+    expect(db.get('saleItems', line)).toMatchObject({ qty: 1, lineTotal: 10000 });
     expect(customerHistory(db, c).map((h) => h.type).sort()).toEqual(['return', 'sale']);
-    expect(await back(2)).toBe(20000);
+    await expect(back(2)).rejects.toThrow('exceeds');
+    // The other: 45.00 off what is left of the debt and the 50.00 paid goes back.
+    expect(await back(1)).toEqual({ discount: 500, refund: 9500, offDebt: 4500, cash: 5000 });
     expect([db.all('sales').length, db.all('saleItems').length, db.all('debts').length]).toEqual([0, 0, 0]);
   });
 
@@ -163,6 +168,33 @@ describe('sales', () => {
     const id = await sell();
     await run(deleteProduct, 'p');
     expect(db.where('saleItems', 'saleId', id)).toEqual([]);
+  });
+
+  test('typing a new quantity is recorded, and is not a withdrawal', async () => {
+    const before = withdrawnCapital(db, today());
+    await db.tx((tx) => updateProduct(tx, 'p', { name: 'new', qty: 7 }));
+    expect(db.get('products', 'p')).toMatchObject({ name: 'new', qty: 7 });
+    expect(db.all('stockMovements').at(-1)).toMatchObject({ type: 'out', qtyDelta: -3, reason: 'manual_count' });
+    const count = db.all('stockMovements').length;
+    await db.tx((tx) => updateProduct(tx, 'p', { qty: 7 }));
+    expect([db.all('stockMovements').length, withdrawnCapital(db, today())]).toEqual([count, before]);
+  });
+
+  test('a cancelled repair comes back with its debt, also without a registered customer, and side revenue can be cancelled', async () => {
+    const id = await run(receiveRepair, { customerName: 'Omar', device: 'd', issue: 'i' });
+    await run(deliverRepair, { repairId: id, finalCost: 5000, discount: 0, paidAtDelivery: 1000 });
+    await db.tx((tx) => reverse(tx, id, 'repair'));
+    expect([db.all('debts').length, dashboard(db, today()).totalProfit]).toEqual([0, 0]);
+    await db.tx((tx) => undoReverse(tx, id, 'repair'));
+    expect(db.all('debts')).toMatchObject([{ customerName: 'Omar', amount: 4000 }]);
+
+    await db.tx((tx) => void addSideRevenue(tx, { category: 'x', description: 'y', amount: 1500 }));
+    const side = db.all('sideRevenue')[0]!.id;
+    expect(dashboard(db, today()).totalProfit).toBe(6500);
+    await db.tx((tx) => reverse(tx, side, 'siderevenue'));
+    expect(dashboard(db, today()).totalProfit).toBe(5000);
+    await db.tx((tx) => undoReverse(tx, side, 'siderevenue'));
+    expect(dashboard(db, today()).totalProfit).toBe(6500);
   });
 
   test('stock cannot be adjusted below zero', async () => {

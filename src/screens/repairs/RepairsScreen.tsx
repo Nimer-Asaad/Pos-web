@@ -23,7 +23,7 @@ const statuses = ['All', 'Received', 'Diagnosing', 'Waiting Parts', 'Fixing', 'R
 const useFilter = create(() => ({ status: 'All' }));
 
 export function RepairsScreen() {
-  const { t, tr } = useT();
+  const { t, tr, word } = useT();
   const narrow = bp.isMobile(useWindowDimensions().width);
   const { status } = useFilter();
   const [panel, setPanel] = useState(false);
@@ -52,10 +52,10 @@ export function RepairsScreen() {
           <Col flex={1} style={{ minWidth: 0 }}>
             <Row gap={8} style={{ padding: 16, flexWrap: narrow ? 'wrap' : 'nowrap' }}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={narrow ? { width: '100%' } : { flex: 1 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
-                {statuses.map((s) => <Chip key={s} label={s} selected={s === status} onPress={() => useFilter.setState({ status: s })} />)}
+                {statuses.map((s) => <Chip key={s} label={word(s)} selected={s === status} onPress={() => useFilter.setState({ status: s })} />)}
               </ScrollView>
               <IconButton testID="parts-panel" icon="search" label={tr('بحث عن القطع', 'Search Parts')} onPress={() => setPanel(!panel)} />
-              <Button testID="repair-new" icon="add" label="New Repair" onPress={() => void newRepair()} />
+              <Button testID="repair-new" icon="add" label={tr('صيانة جديدة', 'New Repair')} onPress={() => void newRepair()} />
             </Row>
             {repairs.length ? (
               <DataTable
@@ -65,31 +65,31 @@ export function RepairsScreen() {
                 columns={[
                   { key: 'id', title: 'ID', flex: 0.8, min: 64, cell: (r) => shortId(r.id) },
                   { key: 'customer', title: t('customer'), flex: 1.5, min: 110, cell: (r) => <Txt lines={1}>{r.customerName}</Txt> },
-                  { key: 'device', title: 'Device', flex: 1.2, min: 90, cell: (r) => <Txt lines={1}>{r.device}</Txt> },
-                  { key: 'model', title: 'Model', flex: 1, min: 80, cell: (r) => <Txt lines={1}>{r.model ?? '-'}</Txt> },
-                  { key: 'status', title: 'Status', flex: 1.1, min: 110, cell: (r) => <Tag label={r.status} /> },
-                  { key: 'created', title: 'Created', flex: 1, min: 90, cell: (r) => fmtDate(new Date(r.createdAt)) },
-                  { key: 'remaining', title: 'Remaining', flex: 1.3, min: 130, cell: (r) => {
+                  { key: 'device', title: tr('الجهاز', 'Device'), flex: 1.2, min: 90, cell: (r) => <Txt lines={1}>{r.device}</Txt> },
+                  { key: 'model', title: tr('الموديل', 'Model'), flex: 1, min: 80, cell: (r) => <Txt lines={1}>{r.model ?? '-'}</Txt> },
+                  { key: 'status', title: tr('الحالة', 'Status'), flex: 1.1, min: 110, cell: (r) => <Tag label={word(r.status)} /> },
+                  { key: 'created', title: tr('التاريخ', 'Created'), flex: 1, min: 90, cell: (r) => fmtDate(new Date(r.createdAt)) },
+                  { key: 'remaining', title: tr('المتبقي', 'Remaining'), flex: 1.3, min: 130, cell: (r) => {
                     const remaining = remainingOf(r);
                     return (
                       <Row gap={8}>
                         <Txt weight="700" color={remaining > 0 ? M.red[500] : M.green[500]}>{formatMoney(Math.abs(remaining))}</Txt>
-                        {r.status === 'Delivered' && remaining > 0 ? <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 12, backgroundColor: M.red[500] }}><Txt size={10} weight="700" color="#FFFFFF">DEBT</Txt></View> : null}
+                        {r.status === 'Delivered' && remaining > 0 ? <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 12, backgroundColor: M.red[500] }}><Txt size={10} weight="700" color="#FFFFFF">{tr('دين', 'DEBT')}</Txt></View> : null}
                       </Row>
                     );
                   } },
-                  { key: 'actions', title: 'Actions', flex: 1.4, min: 150, cell: (r) => (
+                  { key: 'actions', title: tr('إجراءات', 'Actions'), flex: 1.4, min: 150, cell: (r) => (
                     <Row gap={8}>
-                      {r.status !== 'Delivered' ? <Button dense label="Delivery" onPress={() => void deliver(r)} /> : null}
-                      <MenuButton testID={`repair-menu-${r.id}`} label={`Actions ${r.device}`} items={[
-                        { label: 'View Details', onPress: () => void showRepair(r) },
+                      {r.status !== 'Delivered' ? <Button dense label={tr('تسليم', 'Delivery')} onPress={() => void deliver(r)} /> : null}
+                      <MenuButton testID={`repair-menu-${r.id}`} label={`${tr('إجراءات', 'Actions')} ${r.device}`} items={[
+                        { label: tr('عرض التفاصيل', 'View Details'), onPress: () => void showRepair(r) },
                         ...(r.status !== 'Delivered' ? [{ label: tr('حذف', 'Delete'), color: M.red[500], onPress: () => void remove(r) }] : []),
                       ]} />
                     </Row>
                   ) },
                 ]}
               />
-            ) : <Col flex={1} style={{ alignItems: 'center', justifyContent: 'center' }}><Txt>No repairs</Txt></Col>}
+            ) : <Col flex={1} style={{ alignItems: 'center', justifyContent: 'center' }}><Txt>{tr('لا توجد أجهزة صيانة', 'No repairs')}</Txt></Col>}
           </Col>
         )}
         {panel ? <PartsPanel width={narrow ? '100%' : 280} /> : null}

@@ -7,7 +7,7 @@ import { allProfits, dashboard, profitBreakdown, salesSummary, withdrawnCapital 
 import { reverse } from './reversal';
 import { checkoutSale, returnSale } from './sales';
 import { addService, addSideRevenue, saveDailyInventory, serviceTotals, today } from './services';
-import { createPurchase, paySupplier, returnPurchase, saveSupplier } from './suppliers';
+import { createPurchase, paySupplier, purchaseDetails, returnPurchase, saveSupplier } from './suppliers';
 
 // One day in the shop from opening to closing. Every expected figure was worked out by hand.
 test('a whole day adds up', async () => {
@@ -27,6 +27,8 @@ test('a whole day adds up', async () => {
   const purchaseId = await db.tx((tx) => createPurchase(tx, { supplierId, invoiceNumber: '1', items: [{ productId: 'cable', qty: 10, unitCost: 1200, lineTotal: 12000 }], paid: 5000, discount: 500 }));
   await db.tx((tx) => paySupplier(tx, { purchaseId, supplierId, amount: 6000, discount: 0 }));
   await db.tx((tx) => returnPurchase(tx, { purchaseId, supplierId, items: [{ purchaseItemId: db.all('purchaseItems')[0]!.id, qty: 2 }] }));
+  // 120.00 less 24.00 returned, 5.00 off and 110.00 paid.
+  expect(purchaseDetails(db, purchaseId)).toMatchObject({ returnedTotal: 2400, discount: 500, balance: -1900 });
   expect(stock()).toEqual([5, 28]);
   expect(db.get('purchases', purchaseId)!.paid).toBe(11000);
 
@@ -53,13 +55,13 @@ test('a whole day adds up', async () => {
   // Debts: Ali 140.00 and Omar 50.00, then Ali pays 40.00.
   await db.tx((tx) => payDebts(tx, { customerId: 'ali', amount: 4000 }));
   expect(openDebtGroups(db).map((g) => g.total).sort()).toEqual([10000, 5000]);
-  // Paying a debt leaves the customer's balance as it was, as in the original.
+  // Paying a debt leaves the stored balance as it was, as in the original. No screen shows that number.
   expect(db.get('customers', 'ali')!.balance).toBe(14000);
 
   const day = today();
   expect(salesSummary(db, day)).toEqual({ total: 55000, count: 2, cash: 31000, card: 0, transfer: 0, credit: 24000 });
   expect(profitBreakdown(db, day)).toMatchObject({ salesBeforeDiscount: 56000, discounts: 1000, netSales: 55000, costOfGoods: 32400, salesProfit: 22600, servicesProfit: 300, purchaseDiscounts: 500, repairsProfit: 15000, sideRevenue: 1500, totalProfit: 23400 });
-  expect(dashboard(db, day)).toMatchObject({ orders: 2, sales: 55000, repairs: 1, repairsProfit: 15000, totalProfit: 38400 });
+  expect(dashboard(db, day)).toMatchObject({ orders: 2, sales: 55000, repairs: 1, repairsProfit: 15000, totalProfit: 39900 });
   expect(allProfits(db, day)).toBe(22600 + 300 + 500 + 15000 + 1500);
   expect(stock()).toEqual([2, 26]);
   expect(withdrawnCapital(db, day)).toBeGreaterThan(0);

@@ -6,7 +6,7 @@ import { moveStock } from './util';
 
 const simple = {
   service: 'serviceTransactions', telelink: 'telelinkOperations', electricity: 'electricityRecharges',
-  programTopup: 'programTopups', farahnet: 'farahnetPayments', wallet: 'walletOperations',
+  programTopup: 'programTopups', farahnet: 'farahnetPayments', wallet: 'walletOperations', siderevenue: 'sideRevenue',
 } as const;
 
 type Line = { productId: string; qty: number };
@@ -48,8 +48,6 @@ export function reverse(tx: Tx, id: string, type: TransactionType): boolean {
     tx.update('repairs', id, { transactionStatus: 'reversed', reversedAt: now });
     return true;
   }
-  // The original has no way to cancel side revenue from here.
-  if (type === 'siderevenue') return false;
   const row = tx.get(simple[type], id);
   if (!row || row.status === 'reversed') return false;
   tx.update(simple[type], id, { status: 'reversed', reversedAt: now });
@@ -77,18 +75,14 @@ export function undoReverse(tx: Tx, id: string, type: TransactionType): boolean 
     const repair = tx.get('repairs', id);
     if (repair?.transactionStatus !== 'reversed') return false;
     moveLines(tx, tx.where('repairParts', 'repairId', id), -1, 'repair_reversal_undo', id, now);
-    const customer = tx.get('customers', repair.customerId);
-    if (customer) {
-      // The original adds this to the balance here although cancelling did not take it off.
-      const owed = repair.finalCost - repair.discount - repair.totalPaid;
-      tx.update('customers', customer.id, { balance: customer.balance + owed });
-      dropDebts(tx, 'repair', id);
-      addDebt(tx, { customerId: customer.id, customerName: repair.customerName, customerPhone: repair.customerPhone, sourceType: 'repair', sourceId: id, amount: owed, note: deviceName(repair), createdAt: now });
+    dropDebts(tx, 'repair', id);
+    // One that was not delivered yet has no debt to bring back.
+    if (repair.status === 'Delivered') {
+      addDebt(tx, { customerId: repair.customerId, customerName: repair.customerName, customerPhone: repair.customerPhone, sourceType: 'repair', sourceId: id, amount: repair.finalCost - repair.discount - repair.totalPaid, note: deviceName(repair), createdAt: now });
     }
     tx.update('repairs', id, { transactionStatus: 'normal', reversedAt: null });
     return true;
   }
-  if (type === 'siderevenue') return false;
   const row = tx.get(simple[type], id);
   if (row?.status !== 'reversed') return false;
   tx.update(simple[type], id, { status: 'normal', reversedAt: null });

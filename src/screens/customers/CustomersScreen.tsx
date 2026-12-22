@@ -30,6 +30,7 @@ function StatCard({ title, subtitle, value, icon, color }: { title: string; subt
 }
 
 function History({ customerId }: { customerId: string }) {
+  const { tr, word } = useT();
   const theme = useTheme();
   const history = useQuery((d) => customerHistory(d, customerId), [customerId]);
   if (!history.length) {
@@ -49,7 +50,7 @@ function History({ customerId }: { customerId: string }) {
           <Txt size={13} weight="500" style={{ flex: 1 }}>{h.saleId ? `#${shortId(h.saleId)}` : '- '}</Txt>
           <Txt size={12} color={M.grey[600]} style={{ flex: 1 }}>{fmtDateTime(new Date(h.createdAt))}</Txt>
           <Txt size={13} weight="700" style={{ flex: 1, textAlign: 'right' }}>{`${back ? '-' : ''}${formatMoney(h.amount)}`}</Txt>
-          <View style={{ flex: 1, alignItems: 'center' }}><PaymentBadge label={back ? 'Return' : h.paymentType} color={back ? M.orange[500] : paymentColor(h.paymentType)} /></View>
+          <View style={{ flex: 1, alignItems: 'center' }}><PaymentBadge label={back ? tr('مرتجع', 'Return') : word(h.paymentType)} color={back ? M.orange[500] : paymentColor(h.paymentType)} /></View>
         </Row>
       </Tap>
     );

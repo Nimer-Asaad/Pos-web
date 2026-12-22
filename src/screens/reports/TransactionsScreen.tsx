@@ -57,7 +57,7 @@ function Breakdown({ b }: { b: ProfitBreakdown }) {
       {some('ربح الكهرباء', 'Electricity Profit', b.electricityProfit, { color: '#FFC107' })}
       {some('الربح الجانبي', 'Side Revenue Profit', b.sideRevenue, { color: '#00BCD4' })}
       {rule}
-      {line('إجمالي الربح الصافي', 'Total Net Profit', formatMoney(b.totalProfit), { bold: true, large: true, color: C.green600 })}
+      {line('إجمالي الربح الصافي', 'Total Net Profit', formatMoney(b.totalProfit + b.repairsProfit + b.sideRevenue), { bold: true, large: true, color: C.green600 })}
       {b.purchaseDiscounts > 0 || b.paymentDiscounts > 0 ? (
         <>
           {rule}
@@ -71,7 +71,7 @@ function Breakdown({ b }: { b: ProfitBreakdown }) {
 }
 
 function Card({ item, onToggle }: { item: Transaction; onToggle: () => void }) {
-  const { tr } = useT();
+  const { tr, describe } = useT();
   const theme = useTheme();
   const kind = kinds[item.type];
   const undone = item.status === 'reversed';
@@ -87,7 +87,7 @@ function Card({ item, onToggle }: { item: Transaction; onToggle: () => void }) {
             {undone ? <Row gap={4} style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.sm, backgroundColor: alpha(M.orange[500], 0.2) }}><Icon name="refresh" size={12} color={M.orange[500]} /><Txt v="bodySmall" weight="600" color={M.orange[500]}>{tr('مسترجعة', 'Reversed')}</Txt></Row> : null}
           </Row>
           {item.customerName !== null ? <Txt v="bodyMedium" color={theme.sub}>{item.customerName}</Txt> : null}
-          {item.description !== null ? <Txt v="bodySmall" color={theme.sub} lines={2}>{item.description}</Txt> : null}
+          {item.description !== null ? <Txt v="bodySmall" color={theme.sub} lines={2}>{describe(item.description)}</Txt> : null}
         </Col>
         <Col gap={4} style={{ alignItems: 'flex-end' }}>
           <Txt v="bodyLarge" weight="700" color={text}>{formatMoney(item.amount)}</Txt>

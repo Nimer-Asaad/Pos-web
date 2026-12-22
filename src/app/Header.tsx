@@ -1,8 +1,10 @@
+import { useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 
 import { useT } from '@/core/i18n';
 import { useSettings } from '@/core/settings';
 import { useTheme } from '@/core/theme';
+import { hasServer, isOnline, onOnline } from '@/data/api';
 import { C, radius, space } from '@/design/tokens';
 import { Button, Col, Icon, Row, StatusBadge, Tap, Txt, type IconName } from '@/ui/basic';
 import { RadioTile } from '@/ui/forms';
@@ -28,6 +30,13 @@ function HeaderIcon({ icon, label, onPress }: { icon: IconName; label: string; o
   );
 }
 
+function Connection() {
+  const { tr } = useT();
+  const online = useSyncExternalStore(onOnline, isOnline, isOnline);
+  if (!hasServer) return <StatusBadge kind="info" label={tr('هذا الجهاز فقط', 'This device only')} icon="save" />;
+  return online ? <StatusBadge kind="success" label={tr('متصل', 'Online')} icon="check_circle" /> : <StatusBadge kind="error" label={tr('غير متصل', 'Offline')} icon="cloud_off_rounded" />;
+}
+
 export function Header({ onMenu }: { onMenu?: () => void }) {
   const theme = useTheme();
   const { t, tr } = useT();
@@ -40,7 +49,7 @@ export function Header({ onMenu }: { onMenu?: () => void }) {
         <Txt v="caption" color={theme.sub} lines={1}>{tr('إدارة متكاملة للمبيعات والمخزون', 'Complete Sales & Inventory Management')}</Txt>
       </Col>
       <Row style={{ marginStart: 16 }} gap={8}>
-        {onMenu ? null : <StatusBadge kind="success" label={tr('متصل', 'Online')} icon="check_circle" />}
+        {onMenu ? null : <Connection />}
         {onMenu ? null : <StatusBadge kind="info" label={tr('المتجر الرئيسي', 'Main Store')} icon="store" />}
         <View style={{ width: 0 }} />
         <HeaderIcon icon="language" label={t('language')} onPress={() => void showDialog((close) => <LanguageDialog close={() => close()} />)} />

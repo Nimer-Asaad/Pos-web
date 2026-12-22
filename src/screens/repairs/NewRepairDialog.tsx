@@ -16,7 +16,7 @@ import { AlertDialog, showDialog, snack } from '@/ui/overlay';
 const empty = { name: '', phone: '', device: '', model: '', imei: '', issue: '', estimated: '0', paid: '0' };
 
 function NewRepairForm({ close }: { close: () => void }) {
-  const { t } = useT();
+  const { t, tr } = useT();
   const theme = useTheme();
   const [form, setForm] = useState(empty);
   const [customerId, setCustomerId] = useState<string | null>(null);
@@ -29,7 +29,7 @@ function NewRepairForm({ close }: { close: () => void }) {
   const save = async () => {
     const text = (k: keyof typeof empty) => form[k].trim() || null;
     const [customerName, device, issue, typedPhone] = [text('name'), text('device'), text('issue'), text('phone')];
-    if (!customerName || !device || !issue) return snack('Customer name, device, and issue required');
+    if (!customerName || !device || !issue) return snack(tr('اسم العميل والجهاز والمشكلة مطلوبة', 'Customer name, device, and issue required'));
     setSaving(true);
     try {
       const repairId = await db.tx((tx) => {
@@ -44,34 +44,34 @@ function NewRepairForm({ close }: { close: () => void }) {
         });
       });
       close();
-      snack('Repair received');
-      if (print) await previewRepairSticker(repairId).catch((e) => snack(`Preview failed: ${String(e)}`));
+      snack(tr('تم استلام الجهاز', 'Repair received'));
+      if (print) await previewRepairSticker(repairId).catch((e) => snack(`${tr('فشلت المعاينة', 'Preview failed')}: ${String(e)}`));
     } catch (e) {
-      snack(`Error: ${String(e)}`);
+      snack(`${tr('خطأ', 'Error')}: ${String(e)}`);
       setSaving(false);
     }
   };
 
   return (
     <AlertDialog title={t('newRepair')} width={420} actions={<>
-      <Button kind="text" label="Cancel" disabled={saving} onPress={close} />
-      <Button testID="repair-save" dense label="Save" loading={saving} onPress={() => void save()} />
+      <Button kind="text" label={tr('إلغاء', 'Cancel')} disabled={saving} onPress={close} />
+      <Button testID="repair-save" dense label={tr('حفظ', 'Save')} loading={saving} onPress={() => void save()} />
     </>}>
       <Col gap={12}>
-        <Field testID="repair-name" label="Customer Name *" value={form.name} onChange={(v) => { set('name')(v); setCustomerId(null); }} />
+        <Field testID="repair-name" label={tr('اسم العميل *', 'Customer Name *')} value={form.name} onChange={(v) => { set('name')(v); setCustomerId(null); }} />
         {suggestions.length && !customerId ? (
           <ScrollView style={{ maxHeight: 170, borderRadius: 8, borderWidth: 1, borderColor: theme.divider, marginTop: -6 }} keyboardShouldPersistTaps="handled">
             {suggestions.map((c) => <ListItem key={c.id} dense title={c.name} subtitle={c.phone ?? undefined} onPress={() => { setCustomerId(c.id); setForm((f) => ({ ...f, name: c.name, phone: c.phone ?? '' })); }} />)}
           </ScrollView>
         ) : null}
-        <Field label="Phone" value={form.phone} onChange={set('phone')} />
+        <Field label={tr('الهاتف', 'Phone')} value={form.phone} onChange={set('phone')} />
         <Field testID="repair-device" label={t('device')} value={form.device} onChange={set('device')} />
         <Field label={t('model')} value={form.model} onChange={set('model')} />
         <Field label={t('imeiOptional')} value={form.imei} onChange={set('imei')} />
         <Field testID="repair-issue" lines={3} label={t('issueDescription')} value={form.issue} onChange={set('issue')} />
-        <Field testID="repair-estimated" money label="Estimated Cost (₪)" value={form.estimated} onChange={set('estimated')} />
-        <Field testID="repair-paid" money label="Paid at Receive (₪)" value={form.paid} onChange={set('paid')} />
-        <CheckTile title="Print ticket after save" value={print} onChange={setPrint} />
+        <Field testID="repair-estimated" money label={tr('التكلفة المتوقعة (₪)', 'Estimated Cost (₪)')} value={form.estimated} onChange={set('estimated')} />
+        <Field testID="repair-paid" money label={tr('المدفوع عند الاستلام (₪)', 'Paid at Receive (₪)')} value={form.paid} onChange={set('paid')} />
+        <CheckTile title={tr('طباعة الملصق بعد الحفظ', 'Print ticket after save')} value={print} onChange={setPrint} />
       </Col>
     </AlertDialog>
   );
