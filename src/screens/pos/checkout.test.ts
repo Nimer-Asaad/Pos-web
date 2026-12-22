@@ -26,7 +26,7 @@ test('products and services go through together, with the drawer entry and the i
   expect(db.all('cashDrawerEvents')).toMatchObject([{ notes: `POS sale ${id.slice(0, 6)}` }]);
   const html = saleInvoice(db, id);
   expect(html).toContain('كفر &#60;1&#62;');
-  for (const amount of ['$110.00', '$5.00', '$55.00', '$105.00', '$50.00']) expect(html).toContain(amount);
+  for (const amount of ['₪110.00', '₪5.00', '₪105.00', '₪0.00']) expect(html).toContain(amount);
 });
 
 test('services alone make no sale; the chosen customer owes them', async () => {

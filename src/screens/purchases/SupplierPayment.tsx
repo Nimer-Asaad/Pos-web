@@ -9,6 +9,7 @@ import { db } from '@/data/db';
 import type { Supplier } from '@/data/schema';
 import { alpha, C, M } from '@/design/tokens';
 import { cancelSupplierPayment, paySupplier, type LedgerEntry } from '@/domain/suppliers';
+import { previewSupplierPayment } from '@/printing';
 import { Button, Col, Divider, Icon, IconButton, Row, Txt } from '@/ui/basic';
 import { Field, Select } from '@/ui/forms';
 import { AlertDialog, confirmDialog, showDialog, snack } from '@/ui/overlay';
@@ -73,7 +74,7 @@ function PaymentDetails({ payment, close }: { payment: LedgerEntry; close: () =>
     }
   };
   const print = () => askPrint({
-    title: tr('طباعة الدفعة', 'Print Payment'), done: tr('تم إرسال الإيصال للطباعة', 'Receipt sent to print'),
+    title: tr('طباعة الدفعة', 'Print Payment'), onPrint: () => previewSupplierPayment(payment),
     lines: [tr(`سيتم طباعة إيصال الدفعة للمورد: ${payment.supplierName ?? 'غير محدد'}`, `Will print payment receipt for: ${payment.supplierName ?? 'Unknown'}`), tr(`المبلغ: ${amount}`, `Amount: ${amount}`)],
   });
   const line = (label: string, value: string, size: number, color?: string) => <Row gap={8} style={{ justifyContent: 'space-between' }}><Txt size={13} color={M.grey[600]}>{label}</Txt><Txt size={size} weight="700" color={color}>{value}</Txt></Row>;

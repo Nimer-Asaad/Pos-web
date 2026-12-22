@@ -3,10 +3,19 @@ import type { NewRow, Product } from '@/data/schema';
 import type { Reader, Tx } from '@/data/store';
 import { contains } from './util';
 
-/** The inventory screen saves a new product without a stock movement; this one records it. */
 export function addProductWithStock(tx: Tx, p: NewRow<'products'>) {
   tx.insert('products', p);
   tx.insert('stockMovements', { id: uuid(), productId: p.id, type: 'in', qtyDelta: p.qty, reason: 'initial', createdAt: p.createdAt });
+}
+
+/** The reason on a movement made by typing a new quantity in the inventory. */
+export const MANUAL_COUNT = 'manual_count';
+
+/** A changed quantity is recorded as a stock movement. */
+export function updateProduct(tx: Tx, id: string, values: Partial<Product>) {
+  const { qty, ...rest } = values;
+  tx.update('products', id, rest);
+  if (qty !== undefined) adjustStock(tx, { productId: id, delta: qty - tx.get('products', id)!.qty, reason: MANUAL_COUNT });
 }
 
 export function adjustStock(tx: Tx, a: { productId: string; delta: number; reason: string }) {

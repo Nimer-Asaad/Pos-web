@@ -3,7 +3,7 @@ import { formatMoney, roundHalfAway } from '@/core/money';
 import { uuid } from '@/core/uuid';
 import type { Customer, Product, Sale, SaleItem } from '@/data/schema';
 import type { Reader, Tx } from '@/data/store';
-import { addDebt } from './debts';
+import { addDebt, debtsOf } from './debts';
 import { byText, createdAt, moveStock, newestFirst, sum } from './util';
 
 export type CheckoutItem = { productId: string; qty: number; unitPrice: number };
@@ -51,42 +51,58 @@ export type SaleWithCustomer = { sale: Sale; customer?: Customer };
 export const recentSales = (db: Reader, limit: number): SaleWithCustomer[] =>
   newestFirst(db.all('sales'), createdAt).slice(0, limit).map((sale) => ({ sale, customer: db.get('customers', sale.customerId) }));
 
-/**
- * Puts the returned pieces back in stock and refunds the customer.
- * Only a return of every piece in one go removes the sale; a partial one leaves the sale as it was.
- */
-export function returnSale(tx: Tx, saleId: string, items: { saleItemId: string; qty: number }[]): number {
-  if (!items.length) return 0;
+export type ReturnItem = { saleItemId: string; qty: number };
+/** What a return is worth after its share of the discount, and how much of that comes off the invoice's debt instead of going back as cash. */
+export type ReturnValue = { discount: number; refund: number; offDebt: number; cash: number };
+
+export function returnValue(db: Reader, sale: Sale, items: ReturnItem[]): ReturnValue {
+  const gross = sum(items, (i) => (db.get('saleItems', i.saleItemId)?.unitPrice ?? 0) * i.qty);
+  const before = sale.total + sale.discount;
+  const discount = before > 0 ? roundHalfAway((sale.discount * gross) / before) : 0;
+  const refund = gross - discount;
+  const offDebt = Math.min(refund, sum(debtsOf(db, 'sale', sale.id), (d) => d.amount));
+  return { discount, refund, offDebt, cash: refund - offDebt };
+}
+
+/** Puts the returned pieces back in stock and takes them off the invoice. An invoice with nothing left on it goes. */
+export function returnSale(tx: Tx, saleId: string, items: ReturnItem[]): ReturnValue {
   const sale = tx.get('sales', saleId);
   if (!sale) throw new Error('Sale not found');
   const now = Date.now();
-  const lines = [...tx.where('saleItems', 'saleId', saleId)];
-  const returned = new Map<string, number>();
-  let refund = 0;
+  const back = items.filter((i) => i.qty > 0);
+  const value = returnValue(tx, sale, back);
 
-  for (const { saleItemId, qty } of items) {
-    if (qty <= 0) continue;
+  for (const { saleItemId, qty } of back) {
     const line = tx.get('saleItems', saleItemId);
     if (!line || line.saleId !== saleId) throw new Error('Sale item not found');
     if (qty > line.qty) throw new Error('Return qty exceeds sold qty');
-    returned.set(line.id, (returned.get(line.id) ?? 0) + qty);
-    refund += line.unitPrice * qty;
+    if (qty === line.qty) tx.remove('saleItems', line.id);
+    else tx.update('saleItems', line.id, { qty: line.qty - qty, lineTotal: line.lineTotal - qty * line.unitPrice });
     const product = tx.get('products', line.productId);
     if (product) moveStock(tx, product, qty, 'sale_return', saleId, now);
   }
 
   const customer = tx.get('customers', sale.customerId);
-  if (refund > 0 && customer) {
-    tx.update('customers', customer.id, { balance: customer.balance - refund });
-    tx.insert('payments', { id: uuid(), customerId: customer.id, amount: refund, direction: 'pay', note: `Return:${sale.id}`, createdAt: now });
+  if (value.refund > 0 && customer) {
+    tx.update('customers', customer.id, { balance: customer.balance - value.refund });
+    tx.insert('payments', { id: uuid(), customerId: customer.id, amount: value.refund, direction: 'pay', note: `Return:${sale.id}`, createdAt: now });
   }
 
-  if (lines.every((l) => (returned.get(l.id) ?? 0) >= l.qty)) {
-    for (const l of lines) tx.remove('saleItems', l.id);
+  const debts = debtsOf(tx, 'sale', saleId);
+  if (!tx.where('saleItems', 'saleId', saleId).length) {
+    for (const d of debts) tx.remove('debts', d.id);
     tx.remove('sales', saleId);
-    for (const d of tx.where('debts', 'sourceId', saleId)) if (d.sourceType === 'sale') tx.remove('debts', d.id);
+    return value;
   }
-  return refund;
+  let left = value.offDebt;
+  for (const d of debts) {
+    const off = Math.min(left, d.amount);
+    left -= off;
+    if (off > 0) tx.update('debts', d.id, { amount: d.amount - off, ...(off === d.amount && { isSettled: true, settledAt: now }) });
+  }
+  // A debt paid later is not in "paid", so what goes back can be more than it.
+  tx.update('sales', saleId, { total: sale.total - value.refund, discount: sale.discount - value.discount, paid: Math.max(0, sale.paid - value.cash) });
+  return value;
 }
 
 export type PricedLine = { name: string; sellPrice: number; costPrice: number; qty: number };
@@ -103,18 +119,20 @@ export function belowCost(lines: PricedLine[], discount: number): { name: string
   return null;
 }
 
-export function discountProblem(lines: PricedLine[], discount: number): string | null {
+type Translate = (ar: string, en: string) => string;
+
+export function discountProblem(lines: PricedLine[], discount: number, tr: Translate = (_, en) => en): string | null {
   const subtotal = sum(lines, (l) => l.sellPrice * l.qty);
   if (subtotal <= 0) return null;
-  if (discount > subtotal) return 'Discount cannot exceed subtotal.';
+  if (discount > subtotal) return tr('الخصم أكبر من المجموع.', 'Discount cannot exceed subtotal.');
   const bad = belowCost(lines, discount);
   if (!bad) return null;
   return [
-    'Discount rejected because discounted unit price is below cost.',
-    `Product: ${bad.name}`,
-    `Cost price: ${formatMoney(bad.cost)}`,
-    `Discounted price: ${formatMoney(bad.net)}`,
-    `Difference: ${formatMoney(bad.gap)}`,
+    tr('الخصم مرفوض لأن سعر القطعة بعده أقل من التكلفة.', 'Discount rejected because discounted unit price is below cost.'),
+    `${tr('المنتج', 'Product')}: ${bad.name}`,
+    `${tr('سعر التكلفة', 'Cost price')}: ${formatMoney(bad.cost)}`,
+    `${tr('السعر بعد الخصم', 'Discounted price')}: ${formatMoney(bad.net)}`,
+    `${tr('الفرق', 'Difference')}: ${formatMoney(bad.gap)}`,
   ].join('\n');
 }
 

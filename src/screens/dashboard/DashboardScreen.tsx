@@ -60,10 +60,9 @@ export function DashboardScreen({ onNavigate }: ScreenProps) {
       <View style={{ height: 32 }} />
       <SectionTitle title={tr('نظرة عامة', 'Overview')} subtitle={tr('إحصائيات اليوم', "Today's Statistics")} />
       <View style={{ height: 16 }} />
-      {/* The first two open the suppliers screen: the original links them to index 4. */}
       <Grid columns={(w) => Math.min(4, bp.gridColumns(w))} ratio={1.4}>
-        <Kpi title={tr('مبيعات اليوم', "Today's Orders")} value={`${data.orders}`} subtitle={tr('عدد الفواتير', 'Invoices')} icon="receipt_long" colors={gradients.primary} onPress={() => onNavigate(4)} />
-        <Kpi title={tr('الأرباح الإجمالية', 'Total Profit')} value={shekels(data.totalProfit)} subtitle={tr('مبيعات + خدمات + تيلي لينك + كهرباء + صيانة', 'Sales + Services + TeleLink + Electricity + Repairs')} icon="trending_up" colors={gradients.success} onPress={() => onNavigate(4)} />
+        <Kpi title={tr('مبيعات اليوم', "Today's Orders")} value={`${data.orders}`} subtitle={tr('عدد الفواتير', 'Invoices')} icon="receipt_long" colors={gradients.primary} onPress={() => onNavigate(7)} />
+        <Kpi title={tr('الأرباح الإجمالية', 'Total Profit')} value={shekels(data.totalProfit)} subtitle={tr('مبيعات + خدمات + تيلي لينك + كهرباء + صيانة + ربح جانبي', 'Sales + Services + TeleLink + Electricity + Repairs + Side Revenue')} icon="trending_up" colors={gradients.success} onPress={() => onNavigate(10)} />
         <Kpi title={tr('أجهزة الصيانة', 'Repair Devices')} value={`${data.repairs}`} subtitle={tr('تحت الإصلاح', 'Active')} icon="build_circle" colors={gradients.warning} onPress={() => onNavigate(2)} />
         <Kpi title={tr('أرباح الصيانة', 'Repair Profit')} value={shekels(data.repairsProfit)} subtitle={tr('تكاليف العمل', 'Labor Cost')} icon="monetization_on" colors={[C.indigo600, C.purple600]} onPress={() => onNavigate(2)} />
       </Grid>

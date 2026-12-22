@@ -28,7 +28,7 @@ export function TelelinkForm({ onAdd }: { onAdd: (s: Omit<ServiceLine, 'id'>) =>
     setAmount('');
     setNotes('');
     if (p.low) snack('⚠️ ربح منخفض', { color: M.orange[500], ms: 3000 });
-    else snack('Service added to cart', { color: M.green[500], ms: 2000 });
+    else snack(tr('تمت إضافة الخدمة للسلة', 'Service added to cart'), { color: M.green[500], ms: 2000 });
   };
 
   return (

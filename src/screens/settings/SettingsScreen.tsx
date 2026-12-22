@@ -48,7 +48,7 @@ export function SettingsScreen() {
     let close = () => {};
     void showDialog((c) => {
       close = () => c();
-      return <AlertDialog title={title}><Col gap={20} style={{ alignItems: 'center' }}><Spinner /><Txt>Please wait...</Txt></Col></AlertDialog>;
+      return <AlertDialog title={title}><Col gap={20} style={{ alignItems: 'center' }}><Spinner /><Txt>{tr('انتظر قليلاً...', 'Please wait...')}</Txt></Col></AlertDialog>;
     }, { dismissible: false });
     try {
       const result = await db.tx(job);

@@ -8,6 +8,7 @@ import { useTheme } from '@/core/theme';
 import { db, useQuery } from '@/data/db';
 import { alpha, C, M } from '@/design/tokens';
 import { purchaseDetails, returnPurchase, type PurchaseDetails, type PurchaseLine } from '@/domain/suppliers';
+import { previewPurchaseInvoice } from '@/printing';
 import { AppCard, Button, Col, Divider, Pair, Row, Txt } from '@/ui/basic';
 import { Field } from '@/ui/forms';
 import { showDialog, snack } from '@/ui/overlay';
@@ -71,11 +72,11 @@ function Details({ id, close }: { id: string; close: () => void }) {
   const theme = useTheme();
   const details = useQuery((d) => purchaseDetails(d, id), [id]);
   if (!details) return null;
-  const { purchase, supplier, lines, returned } = details;
+  const { purchase, supplier, lines, returned, returnedTotal, discount, balance } = details;
   const print = () => askPrint({
     title: tr('طباعة الفاتورة', 'Print Invoice'),
     lines: [tr(`سيتم طباعة فاتورة الشراء برقم: ${purchase.invoiceNumber ?? '-'}`, `Will print invoice #${purchase.invoiceNumber ?? '-'}`), tr('اختر خيار الطباعة:', 'Choose print option:')],
-    done: 'تم إرسال الفاتورة للطباعة',
+    onPrint: () => previewPurchaseInvoice(id),
   });
   const cell = { flex: 1, textAlign: 'right' } as const;
   const head = (text: string) => <Txt size={12} weight="700" style={cell}>{text}</Txt>;
@@ -117,8 +118,10 @@ function Details({ id, close }: { id: string; close: () => void }) {
       </View>
       <Col gap={8} style={{ padding: 16, marginTop: 16, borderRadius: 8, backgroundColor: alpha(C.blue600, 0.1) }}>
         <Pair label={tr('الإجمالي', 'Total')} value={formatMoney(purchase.total)} bold />
+        {returnedTotal > 0 ? <Pair label={tr('المرتجع', 'Returned')} value={formatMoney(-returnedTotal)} bold /> : null}
+        {discount > 0 ? <Pair label={tr('الخصم', 'Discount')} value={formatMoney(-discount)} bold /> : null}
         <Pair label={tr('المدفوع', 'Paid')} value={formatMoney(purchase.paid)} bold />
-        <Pair label={tr('المتبقي', 'Balance')} value={formatMoney(purchase.total - purchase.paid)} bold color={C.blue600} />
+        <Pair label={tr('المتبقي', 'Balance')} value={formatMoney(balance)} bold color={C.blue600} />
       </Col>
     </Panel>
   );

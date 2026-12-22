@@ -33,7 +33,7 @@ function NewProduct({ name: initial, close }: { name: string; close: (p?: Produc
       await db.tx((tx) => addProductWithStock(tx, { id, name: form.name.trim(), barcode: form.barcode.trim() || null, category, sellPrice: parseMoney(form.sell) || costPrice, costPrice, qty: parseCount(form.qty), trackImei, imagePath: image, createdAt: Date.now() }));
       close(db.get('products', id));
     } catch (e) {
-      snack(`Failed: ${String(e)}`);
+      snack(`${tr('خطأ', 'Failed')}: ${String(e)}`);
       setSaving(false);
     }
   };
@@ -50,7 +50,7 @@ function NewProduct({ name: initial, close }: { name: string; close: (p?: Produc
         <Field money suffix="₪" label={tr('سعر البيع', 'Sell price')} value={form.sell} onChange={set('sell')} />
         <Field testID="new-product-cost" money suffix="₪" label={tr('سعر الشراء', 'Cost price')} value={form.cost} onChange={set('cost')} />
         <Field digits label={tr('الكمية', 'Quantity')} value={form.qty} onChange={set('qty')} />
-        <SwitchTile title="Track IMEI" value={trackImei} onChange={setTrackImei} />
+        <SwitchTile title={tr('تتبع رقم IMEI', 'Track IMEI')} value={trackImei} onChange={setTrackImei} />
         <ImagePicker image={image} onChange={setImage} />
       </Col>
     </AlertDialog>

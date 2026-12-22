@@ -2,11 +2,12 @@ import { fmtFull } from '@/core/dates';
 import type { Reader } from '@/data/store';
 import { repairLines } from '@/domain/repairs';
 import { saleLines } from '@/domain/sales';
+import { purchaseDetails, type LedgerEntry } from '@/domain/suppliers';
 import { sum } from '@/domain/util';
 
-// The four papers of the original, as HTML. The amounts use "$" there too; see issue 26.
+// The four papers of the original, as HTML, and two for suppliers.
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const money = (cents: number) => `${cents < 0 ? '-' : ''}$${Math.floor(Math.abs(cents) / 100)}.${(Math.abs(cents) % 100).toString().padStart(2, '0')}`;
+const money = (cents: number) => `${cents < 0 ? '-' : ''}₪${Math.floor(Math.abs(cents) / 100)}.${(Math.abs(cents) % 100).toString().padStart(2, '0')}`;
 
 const p = (text: string, style = '') => `<p dir="auto"${style && ` style="${style}"`}>${esc(text)}</p>`;
 const bold = (text: string) => p(text, 'font-weight:700');
@@ -44,14 +45,16 @@ export function saleInvoice(db: Reader, saleId: string): string {
   const items = saleLines(db, saleId);
   const services = db.where('serviceTransactions', 'saleId', saleId);
   const subtotal = sum(items, (l) => l.item.lineTotal) + sum(services, (s) => s.amountCents);
-  const change = sale.paymentType === 'Cash' ? Math.max(0, sale.paid - sale.total) : 0;
+  // The sale's own total is without the services, which the customer paid together with it.
+  const total = subtotal - sale.discount;
+  const change = sale.paymentType === 'Cash' ? Math.max(0, sale.paid - total) : 0;
   return sheet([
     title('فاتورة بيع - Sale Invoice'), gap(4),
     p(`Date: ${fmtFull(new Date(sale.createdAt))}.000`), p(`Invoice ID: ${sale.id}`), gap(12),
     items.length ? table(['Name', 'Qty', 'Price', 'Total'], items.map((l) => [l.product.name, l.item.qty, money(l.item.unitPrice), money(l.item.lineTotal)])) : '',
     services.length ? gap(12) + bold('Services - الخدمات:') + gap(4) + table(['Service', 'Amount'], services.map((s) => [s.providerLabel ?? 'Service', money(s.amountCents)])) : '',
     gap(12), '<hr>', row('Subtotal:', money(subtotal)), row('Discount:', money(sale.discount)),
-    '<hr>', row('Total:', money(sale.total)), gap(8), row('Paid:', money(sale.paid)), row('Change:', money(change)), row('Payment type:', sale.paymentType),
+    '<hr>', row('Total:', money(total)), gap(8), row('Paid:', money(sale.paid)), row('Change:', money(change)), row('Payment type:', sale.paymentType),
     footer(),
   ].join(''));
 }
@@ -106,5 +109,29 @@ export function paymentReceipt(a: PaymentReceipt): string {
     `<div class="box" style="border:0;background:#eee"><div class="row b"><span>Remaining Balance:</span><span dir="ltr" style="font-size:14pt;color:${a.remaining > 0 ? '#f44336' : '#4caf50'}">${esc(money(a.remaining))}</span></div></div>`,
     a.note ? gap(16) + bold('Note:') + gap(4) + p(a.note) : '',
     footer(a.remaining === 0 ? 'All debts cleared! - تم سداد جميع الديون!' : 'Partial payment received - تم استلام دفعة جزئية'),
+  ].join(''));
+}
+
+export function purchaseInvoice(db: Reader, purchaseId: string): string {
+  const d = purchaseDetails(db, purchaseId);
+  if (!d) throw new Error(`Purchase not found: ${purchaseId}`);
+  return sheet([
+    title('فاتورة شراء - Purchase Invoice'), gap(4),
+    p(`Date: ${fmtFull(new Date(d.purchase.createdAt))}`), p(`Invoice #: ${d.purchase.invoiceNumber ?? '-'}`), p(`Supplier: ${d.supplier?.name ?? '-'}`, 'font-size:14pt'), gap(12),
+    table(['Name', 'Qty', 'Price', 'Total'], d.lines.map((l) => [l.product.name, l.item.qty, money(l.item.unitCost), money(l.item.lineTotal)])),
+    gap(12), '<hr>', row('Total:', money(d.purchase.total)),
+    d.returnedTotal > 0 ? row('Returned:', money(-d.returnedTotal)) : '', d.discount > 0 ? row('Discount:', money(-d.discount)) : '',
+    row('Paid:', money(d.purchase.paid)), '<hr>', row('Remaining Balance:', money(d.balance), 'b'),
+    footer(),
+  ].join(''));
+}
+
+export function supplierPaymentReceipt(a: LedgerEntry): string {
+  return sheet([
+    title('Supplier Payment - وصل دفع لمورد'), gap(12),
+    p(`Date: ${fmtFull(new Date(a.createdAt))}`), gap(12), p(`Supplier: ${a.supplierName ?? '-'}`, 'font-size:14pt'), gap(16), '<hr>', gap(8),
+    `<div class="box" style="border-width:2px;padding:12pt;font-size:16pt">${row('Amount Paid:', money(a.total), 'b')}</div>`,
+    a.description ? gap(16) + bold('Note:') + gap(4) + p(a.description) : '',
+    footer(),
   ].join(''));
 }

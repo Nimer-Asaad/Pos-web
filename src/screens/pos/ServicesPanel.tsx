@@ -53,7 +53,7 @@ export function ServicesPanel({ onAdd }: { onAdd: (s: Omit<ServiceLine, 'id'>) =
     setNotes('');
     setCustomer('');
     setCustomName('');
-    if (margin.warning) snack(margin.warning, { color: margin.loss ? M.red[500] : M.orange[500], ms: 3000 });
+    if (margin.warning) snack(margin.loss ? tr('العملية خسارة، التكلفة أعلى من المبلغ', margin.warning) : tr('الربح قليل جداً (أقل من شيكل)', margin.warning), { color: margin.loss ? M.red[500] : M.orange[500], ms: 3000 });
     else added();
   };
 
@@ -102,8 +102,7 @@ export function ServicesPanel({ onAdd }: { onAdd: (s: Omit<ServiceLine, 'id'>) =
                 title={tr('معلومات الربح', 'Profit Info')}
                 tone={margin.loss ? M.red[500] : margin.low ? M.orange[500] : M.green[500]}
                 lines={[
-                  // The original shows the profit under the word "cost"; see issue 26.
-                  { label: tr('التكلفة', 'Cost'), value: formatMoney(margin.profit), color: M.grey[500] },
+                  { label: tr('التكلفة', 'Cost'), value: formatMoney(parseMoney(amountText) - margin.profit), color: M.grey[500] },
                   { label: tr('الربح المتوقع', 'Expected Profit'), value: formatMoney(margin.profit), color: margin.loss ? M.red[500] : margin.low ? M.orange[500] : M.green[500], strong: true },
                   { label: tr('نسبة الربح', 'Profit %'), value: `${margin.percent.toFixed(2)}%`, color: M.cyan[500], strong: true },
                 ]}

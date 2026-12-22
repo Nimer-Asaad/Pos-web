@@ -26,6 +26,9 @@ export function openDebtGroups(db: Reader): DebtGroup[] {
   return [...groups.values()];
 }
 
+/** What each registered customer still owes. */
+export const openDebtByCustomer = (db: Reader) => new Map(openDebtGroups(db).map((g) => [g.customerId, g.total]));
+
 /** Pays the oldest debts first. Returns what is left of the payment. */
 export function payDebts(tx: Tx, a: { customerId?: string | null; customerName?: string | null; amount: number; note?: string | null }): number {
   const now = Date.now();

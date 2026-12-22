@@ -9,6 +9,7 @@ import { db, useQuery } from '@/data/db';
 import { bp, C, M } from '@/design/tokens';
 import { customersByName } from '@/domain/customers';
 import { searchProducts } from '@/domain/products';
+import { openDebtByCustomer } from '@/domain/debts';
 import { discountProblem } from '@/domain/sales';
 import { sum } from '@/domain/util';
 import { previewSaleInvoice } from '@/printing';
@@ -60,6 +61,7 @@ function Cart({ services, setServices }: CartProps) {
   const theme = useTheme();
   const { lines, customerId, change, setCustomer, clear } = usePos();
   const customers = useQuery((d) => customersByName(d, ''));
+  const debts = useQuery(openDebtByCustomer);
   const [discountText, setDiscount] = useState('0');
   const [paidText, setPaid] = useState('0');
   const [paymentType, setPaymentType] = useState('Cash');
@@ -71,7 +73,7 @@ function Cart({ services, setServices }: CartProps) {
   const productsTotal = sum(lines, (l) => l.qty * l.product.sellPrice);
   const subtotal = productsTotal + sum(services, (s) => s.amount);
   const total = subtotal - discount;
-  const problem = discountProblem(lines.map((l) => ({ ...l.product, qty: l.qty })), discount);
+  const problem = discountProblem(lines.map((l) => ({ ...l.product, qty: l.qty })), discount, tr);
   const short = paid < total;
   const empty = !lines.length && !services.length;
   const canCheckout = !empty && !problem && !busy && ((!short && paymentType !== 'Credit') || customerId !== null);
@@ -97,7 +99,7 @@ function Cart({ services, setServices }: CartProps) {
       setPaymentType('Cash');
       snack(tr('تمت عملية البيع - للطباعة استخدم زر الطباعة فقط', 'Sale completed - use the Print button only'));
     } catch {
-      snack('Checkout failed');
+      snack(tr('فشلت عملية البيع', 'Checkout failed'));
     } finally {
       setBusy(false);
     }
@@ -122,7 +124,7 @@ function Cart({ services, setServices }: CartProps) {
         <IconButton icon="person_add" label={t('addCustomer')} color="#FFFFFF" style={{ backgroundColor: C.blue600, padding: 12, borderRadius: 24 }} onPress={() => void newCustomer()} />
       </Row>
       {customers.length ? (
-        <Select testID="pos-customer" style={{ marginTop: 12 }} dense label={t('customer')} value={customerId} onChange={setCustomer} options={customers.map((c) => ({ value: c.id, label: `${c.name} (${formatMoney(c.balance)})` }))} />
+        <Select testID="pos-customer" style={{ marginTop: 12 }} dense label={t('customer')} value={customerId} onChange={setCustomer} options={customers.map((c) => ({ value: c.id, label: `${c.name} (${formatMoney(debts.get(c.id) ?? 0)})` }))} />
       ) : null}
       <Divider style={{ marginVertical: 16 }} />
       <ScrollView style={{ flex: 1, flexBasis: 0 }} contentContainerStyle={{ flexGrow: 1 }}>

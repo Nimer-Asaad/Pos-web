@@ -5,6 +5,7 @@ import { moneyInput, parseCount, parseMoney } from '@/core/money';
 import { uuid } from '@/core/uuid';
 import { db } from '@/data/db';
 import type { Product } from '@/data/schema';
+import { addProductWithStock, updateProduct } from '@/domain/products';
 import { Button, Col, Divider } from '@/ui/basic';
 import { Field, Suggest, SwitchTile } from '@/ui/forms';
 import { ImagePicker } from '@/ui/ImagePicker';
@@ -35,8 +36,8 @@ function ProductForm({ product, close }: { product?: Product; close: () => void 
     setSaving(true);
     try {
       await db.tx((tx) => {
-        if (product) tx.update('products', product.id, values);
-        else tx.insert('products', { id: uuid(), ...values, createdAt: Date.now() });
+        if (product) updateProduct(tx, product.id, values);
+        else addProductWithStock(tx, { id: uuid(), ...values, createdAt: Date.now() });
       });
       close();
     } catch (e) {
@@ -57,7 +58,7 @@ function ProductForm({ product, close }: { product?: Product; close: () => void 
         <Field testID="product-price" money label={t('price')} value={form.sell} onChange={set('sell')} />
         <Field testID="product-cost" money label={t('cost')} value={form.cost} onChange={set('cost')} />
         <Field testID="product-qty" digits label={t('quantity')} value={form.qty} onChange={set('qty')} />
-        <SwitchTile title="Track IMEI" value={trackImei} onChange={tracksImei(form.category) ? setTrackImei : undefined} />
+        <SwitchTile title={tr('تتبع رقم IMEI', 'Track IMEI')} value={trackImei} onChange={tracksImei(form.category) ? setTrackImei : undefined} />
         <Divider />
         <ImagePicker image={image} onChange={setImage} />
       </Col>
