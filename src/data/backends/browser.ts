@@ -9,7 +9,7 @@ const done = <T>(r: IDBRequest<T>) =>
     r.onerror = () => reject(r.error);
   });
 
-/** Data on this computer only, like the original program without Supabase. Tabs stay in step. */
+/** Data on this computer only, like the original program. Tabs stay in step. */
 export class BrowserBackend implements Backend {
   private db: Promise<IDBDatabase>;
   private channel = new BroadcastChannel(DB);

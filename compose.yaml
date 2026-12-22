@@ -1,0 +1,51 @@
+# Everything the shop's server runs. See "التشغيل على سيرفر المحل" in README.md.
+name: pos
+
+x-database: &database
+  image: postgres:17
+  restart: unless-stopped
+
+services:
+  db:
+    <<: *database
+    environment:
+      POSTGRES_USER: pos
+      POSTGRES_DB: pos
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run ./setup.sh first}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -h localhost -U pos
+      interval: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://pos:${DB_PASSWORD}@db:5432/pos
+    depends_on:
+      db: { condition: service_healthy }
+
+  # The only door to the outside. Gets the HTTPS certificate and renews it.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    environment:
+      DOMAIN: ${DOMAIN:?run ./setup.sh first}
+    volumes:
+      - ./server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on: [app]
+
+  backup:
+    <<: *database
+    environment: { PGHOST: db, PGUSER: pos, PGDATABASE: pos, PGPASSWORD: '${DB_PASSWORD}' }
+    volumes: ['./backups:/backups', './server/backup.sh:/backup.sh:ro']
+    entrypoint: [sh, /backup.sh]
+    depends_on:
+      app: { condition: service_healthy }
+
+volumes:
+  data:
+  certificates:

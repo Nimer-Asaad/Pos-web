@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 
 import { MemoryBackend } from './backends/memory';
-import { fromRemote, toRemote } from './backends/supabase';
+import { fromRemote, toRemote } from './backends/server';
 import { fillRow } from './schema';
 import { schemaSql } from './sql';
 import { Store } from './store';
@@ -63,8 +63,8 @@ test('rows survive the trip to the database and back', () => {
   expect(fromRemote('debts', toRemote('debts', row))).toEqual(row);
 });
 
-test('supabase/schema.sql is up to date', () => {
-  const file = 'supabase/schema.sql';
+test('server/schema.sql is up to date', () => {
+  const file = 'server/schema.sql';
   if (process.env.WRITE_SQL) writeFileSync(file, schemaSql());
   expect(existsSync(file) && readFileSync(file, 'utf8')).toBe(schemaSql());
 });

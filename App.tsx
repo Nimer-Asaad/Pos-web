@@ -8,14 +8,13 @@ import { useEffect, useState } from 'react';
 import { Platform, View, type ViewStyle } from 'react-native';
 
 import { LoginScreen } from '@/app/LoginScreen';
-import { signOut, useAccount } from '@/app/session';
+import { findAccount, useSession } from '@/app/session';
 import { Shell } from '@/app/Shell';
 import { useSettings } from '@/core/settings';
 import { useTheme } from '@/core/theme';
 import { trNow } from '@/core/i18n';
-import { NOT_ALLOWED } from '@/data/backends/supabase';
-import { openDb, supabase } from '@/data/db';
-import { Button, Col, ErrorState, Loading } from '@/ui/basic';
+import { openDb } from '@/data/db';
+import { ErrorState, Loading } from '@/ui/basic';
 import { closeAllOverlays, OverlayHost } from '@/ui/overlay';
 
 export default function App() {
@@ -24,9 +23,9 @@ export default function App() {
     MaterialIcons: require('./assets/MaterialIcons.otf'),
   });
   const [settingsReady, setSettingsReady] = useState(false);
-  const [data, setData] = useState<'loading' | 'ready' | 'failed' | 'refused'>('loading');
+  const [data, setData] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
-  const account = useAccount();
+  const account = useSession((s) => s.account);
   const accountId = account?.id;
   const lang = useSettings((s) => s.lang);
   const theme = useTheme();
@@ -36,6 +35,9 @@ export default function App() {
     void useSettings.getState().load().finally(() => setSettingsReady(true));
   }, []);
   useEffect(() => {
+    findAccount().catch(() => setData('failed'));
+  }, [attempt]);
+  useEffect(() => {
     if (!accountId) return;
     let gone = false;
     let stop = () => {};
@@ -43,8 +45,8 @@ export default function App() {
       if (gone) return s();
       stop = s;
       setData('ready');
-    }, (e: { code?: string }) => {
-      if (!gone) setData(e.code === NOT_ALLOWED ? 'refused' : 'failed');
+    }, () => {
+      if (!gone) setData('failed');
     });
     return () => {
       gone = true;
@@ -64,15 +66,12 @@ export default function App() {
   if (!settingsReady || (!fontsReady && !fontError)) return <View style={{ flex: 1, backgroundColor: theme.scaffold }} />;
   return (
     <View {...root} style={[{ flex: 1, backgroundColor: theme.scaffold }, root.style]}>
-      {account === null ? <LoginScreen /> : account === undefined || data === 'loading' ? <Loading /> : data === 'ready' ? <Shell /> : (
-        <Col flex={1}>
-          <ErrorState
-            message={data === 'refused' ? trNow('هذا الحساب غير مصرح له باستخدام البرنامج.', 'This account may not use the program.') : trNow('تعذر فتح البيانات. تأكد من الاتصال وحاول مرة ثانية.', 'Could not open the data. Check the connection and try again.')}
-            onRetry={() => setAttempt((n) => n + 1)}
-          />
-          {supabase ? <Button kind="text" label={trNow('تسجيل الخروج', 'Sign out')} onPress={() => void signOut()} style={{ marginBottom: 24 }} /> : null}
-        </Col>
-      )}
+      {account === null ? <LoginScreen /> : data === 'failed' ? (
+        <ErrorState
+          message={trNow('تعذر فتح البيانات. تأكد من الاتصال وحاول مرة ثانية.', 'Could not open the data. Check the connection and try again.')}
+          onRetry={() => { setData('loading'); setAttempt((n) => n + 1); }}
+        />
+      ) : data === 'ready' ? <Shell /> : <Loading />}
       <OverlayHost />
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
     </View>
