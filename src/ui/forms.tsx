@@ -30,9 +30,11 @@ type FieldProps = {
   style?: StyleProp<ViewStyle>;
   testID?: string;
   center?: boolean;
+  /** No box around it, for a search card. */
+  bare?: boolean;
 };
 
-export function Field({ label, value, onChange, hint, helper, error, icon, suffix, secure, money, digits, lines = 1, dense, disabled, autoFocus, onSubmit, keyboard, style, testID, center }: FieldProps) {
+export function Field({ label, value, onChange, hint, helper, error, icon, suffix, secure, money, digits, lines = 1, dense, disabled, autoFocus, onSubmit, keyboard, style, testID, center, bare }: FieldProps) {
   const theme = useTheme();
   const { isAr } = useT();
   const [focus, setFocus] = useState(false);
@@ -40,7 +42,7 @@ export function Field({ label, value, onChange, hint, helper, error, icon, suffi
   const pad = dense ? 8 : 14;
   return (
     <Col gap={4} style={style}>
-      <Row style={{ backgroundColor: theme.inputFill, borderRadius: radius.md, borderWidth: focus ? 2 : 1, borderColor: line, margin: focus ? 0 : 1, paddingHorizontal: dense ? 10 : 16 }} gap={12}>
+      <Row style={bare ? null : { backgroundColor: theme.inputFill, borderRadius: radius.md, borderWidth: focus ? 2 : 1, borderColor: line, margin: focus ? 0 : 1, paddingHorizontal: dense ? 10 : 16 }} gap={12}>
         {icon ? <Icon name={icon} size={22} color={theme.sub} /> : null}
         <Col flex={1} style={{ minWidth: 0 }}>
           {label ? <Txt size={11} weight="500" color={error ? theme.error : focus ? C.blue600 : theme.sub} lines={1} style={{ paddingTop: dense ? 4 : 6 }}>{label}</Txt> : null}
@@ -244,3 +246,23 @@ export function pickDateRange(o: { initialRange?: [Date, Date]; first: Date; las
   return showDialog<[Date, Date]>((close) => <Calendar {...o} range onDone={close} />);
 }
 
+/** SegmentedButton with one choice. */
+export function Segmented<T extends string>({ options, value, onChange }: { options: Option<T>[]; value: T; onChange: (v: T) => void }) {
+  const theme = useTheme();
+  const line = theme.dark ? C.darkBorder : C.gray400;
+  return (
+    <Row role="radiogroup" style={{ borderRadius: 20, borderWidth: 1, borderColor: line, overflow: 'hidden', alignItems: 'stretch' }}>
+      {options.map((o, i) => {
+        const on = o.value === value;
+        return (
+          <Tap key={o.value} role="radio" checked={on} label={o.label} onPress={() => onChange(o.value)} style={{ flex: 1, minHeight: 40, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', borderStartWidth: i ? 1 : 0, borderStartColor: line, backgroundColor: on ? alpha(C.blue600, theme.dark ? 0.35 : 0.14) : undefined }}>
+            <Row gap={6}>
+              {on ? <Icon name="check" size={18} /> : null}
+              <Txt v="mLabelLarge" center lines={1} style={{ flexShrink: 1 }}>{o.label}</Txt>
+            </Row>
+          </Tap>
+        );
+      })}
+    </Row>
+  );
+}

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 
 import type { useT } from '@/core/i18n';
+import { PosScreen } from '@/screens/pos/PosScreen';
 import { EmptyState, Screen, type IconName } from '@/ui/basic';
 
 export type ScreenProps = { onNavigate: (index: number) => void };
@@ -14,7 +15,7 @@ const soon = (title: string) => function Soon() {
 /** Same order as the Flutter ShellScreen: the dashboard links to screens by this index. */
 export const destinations: Destination[] = [
   { key: 'dashboard', label: ({ t }) => t('dashboard'), icon: 'dashboard_outlined', selectedIcon: 'dashboard', Component: soon('لوحة التحكم') },
-  { key: 'pos', label: ({ t }) => t('pos'), icon: 'point_of_sale_outlined', selectedIcon: 'point_of_sale', Component: soon('نقطة البيع') },
+  { key: 'pos', label: ({ t }) => t('pos'), icon: 'point_of_sale_outlined', selectedIcon: 'point_of_sale', Component: PosScreen },
   { key: 'repairs', label: ({ t }) => t('repairs'), icon: 'build_outlined', selectedIcon: 'build', Component: soon('الصيانة') },
   { key: 'debts', label: () => 'Debts', icon: 'money_off_outlined', selectedIcon: 'money_off', Component: soon('الديون') },
   { key: 'suppliers', label: () => 'Suppliers', icon: 'local_shipping_outlined', selectedIcon: 'local_shipping', Component: soon('الموردون') },

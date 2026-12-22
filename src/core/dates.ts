@@ -11,3 +11,5 @@ export const fmtDate = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-
 export const fmtTime = (d: Date) => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
 /** yyyy-MM-dd HH:mm */
 export const fmtDateTime = (d: Date) => `${fmtDate(d)} ${fmtTime(d)}`;
+/** yyyy-MM-dd HH:mm:ss */
+export const fmtFull = (d: Date) => `${fmtDateTime(d)}:${p2(d.getSeconds())}`;
