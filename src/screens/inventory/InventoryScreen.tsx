@@ -11,7 +11,7 @@ import { alpha, bp, C, M } from '@/design/tokens';
 import { filterInventory, inventoryStats, noFilter } from '@/domain/inventory';
 import { deleteProduct } from '@/domain/products';
 import { askCostPassword, recoverCostPassword } from '@/screens/settings/costPassword';
-import { AppCard, Button, Col, Icon, IconButton, Row, Screen, Tap, Txt, type IconName } from '@/ui/basic';
+import { AppCard, Button, Col, Icon, IconButton, Row, Screen, Tag, Tap, Txt, type IconName } from '@/ui/basic';
 import { DataTable } from '@/ui/DataTable';
 import { Field } from '@/ui/forms';
 import { confirmDialog, snack } from '@/ui/overlay';
@@ -37,7 +37,6 @@ function Stat({ icon, color, title, value }: { icon: IconName; color: string; ti
 
 export function InventoryScreen() {
   const { t, tr, isAr } = useT();
-  const theme = useTheme();
   const narrow = bp.isMobile(useWindowDimensions().width);
   const filter = useFilter();
   const products = useQuery((d) => d.all('products'));
@@ -116,9 +115,7 @@ export function InventoryScreen() {
                 { key: 'name', title: t('name'), flex: 3, min: 220, cell: (p) => (
                   <Row gap={12}><ProductImage path={p.imagePath} iconSize={20} style={{ width: 40, height: 40, borderRadius: 4 }} /><Txt weight="500" lines={2} style={{ flex: 1 }}>{p.name}</Txt></Row>
                 ) },
-                { key: 'category', title: t('category'), flex: 1.5, min: 120, cell: (p) => (
-                  <View style={{ alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 5, borderWidth: 1, borderColor: theme.divider, backgroundColor: theme.fill }}><Txt size={12} lines={1}>{categoryLabel(p.category)}</Txt></View>
-                ) },
+                { key: 'category', title: t('category'), flex: 1.5, min: 120, cell: (p) => <Tag size={12} label={categoryLabel(p.category)} /> },
                 { key: 'price', title: t('price'), flex: 1, min: 90, cell: (p) => <Txt weight="700" color={M.green[500]}>{formatMoney(p.sellPrice)}</Txt> },
                 {
                   key: 'cost', flex: 1, min: 90, cell: (p) => (costVisible ? formatMoney(p.costPrice) : '••••••'),

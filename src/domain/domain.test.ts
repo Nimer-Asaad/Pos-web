@@ -8,7 +8,7 @@ import { addProductWithStock, adjustStock, createProductWithSupplier, deleteProd
 import { addRepairPart, deleteRepair, deliverRepair, receiveRepair, removeRepairPart, repairLines } from './repairs';
 import { dashboard, inMaintenance, profitBreakdown, salesSummary, topParts, transactions } from './reports';
 import { reverse, undoReverse } from './reversal';
-import { belowCost, changeDue, checkoutSale, discountProblem, returnSale } from './sales';
+import { belowCost, changeDue, checkoutSale, discountProblem, invoiceNumbers, returnSale } from './sales';
 import { addElectricity, addFarahnet, addService, addSideRevenue, addTelelink, dailyInventory, saveDailyInventory, serviceMargin, serviceTypeOf, telelinkProfit, today } from './services';
 import { cancelSupplierPayment, createPurchase, deleteSupplier, moveDiscountToPaid, paySupplier, purchasesList, returnPurchase, saveSupplier, supplierLedger, supplierSummary } from './suppliers';
 
@@ -314,4 +314,9 @@ test('an empty database gets the demo products once', async () => {
   await db.tx(seedDemo);
   await db.tx(seedDemo);
   expect([db.all('products').length, db.all('customers').length]).toEqual([5, 1]);
+});
+
+test('invoice numbers start again every day', () => {
+  const at = (id: string, day: number, hour: number) => ({ id, createdAt: new Date(2026, 0, day, hour).getTime() }) as Parameters<typeof invoiceNumbers>[0][number];
+  expect(Object.fromEntries(invoiceNumbers([at('c', 6, 9), at('b', 5, 12), at('a', 5, 8)]))).toEqual({ a: '20260105-001', b: '20260105-002', c: '20260106-001' });
 });

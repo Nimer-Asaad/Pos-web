@@ -1,8 +1,12 @@
 import type { ComponentType } from 'react';
 
 import type { useT } from '@/core/i18n';
+import { CustomersScreen } from '@/screens/customers/CustomersScreen';
+import { DebtsScreen } from '@/screens/debts/DebtsScreen';
 import { InventoryScreen } from '@/screens/inventory/InventoryScreen';
 import { PosScreen } from '@/screens/pos/PosScreen';
+import { RepairsScreen } from '@/screens/repairs/RepairsScreen';
+import { SalesInvoicesScreen } from '@/screens/sales/SalesInvoicesScreen';
 import { SettingsScreen } from '@/screens/settings/SettingsScreen';
 import { EmptyState, Screen, type IconName } from '@/ui/basic';
 
@@ -18,14 +22,14 @@ const soon = (title: string) => function Soon() {
 export const destinations: Destination[] = [
   { key: 'dashboard', label: ({ t }) => t('dashboard'), icon: 'dashboard_outlined', selectedIcon: 'dashboard', Component: soon('لوحة التحكم') },
   { key: 'pos', label: ({ t }) => t('pos'), icon: 'point_of_sale_outlined', selectedIcon: 'point_of_sale', Component: PosScreen },
-  { key: 'repairs', label: ({ t }) => t('repairs'), icon: 'build_outlined', selectedIcon: 'build', Component: soon('الصيانة') },
-  { key: 'debts', label: () => 'Debts', icon: 'money_off_outlined', selectedIcon: 'money_off', Component: soon('الديون') },
+  { key: 'repairs', label: ({ t }) => t('repairs'), icon: 'build_outlined', selectedIcon: 'build', Component: RepairsScreen },
+  { key: 'debts', label: () => 'Debts', icon: 'money_off_outlined', selectedIcon: 'money_off', Component: DebtsScreen },
   { key: 'suppliers', label: () => 'Suppliers', icon: 'local_shipping_outlined', selectedIcon: 'local_shipping', Component: soon('الموردون') },
   { key: 'purchases', label: () => 'Part Purchases', icon: 'shopping_cart_checkout_outlined', selectedIcon: 'shopping_cart_checkout', Component: soon('فواتير المشتريات') },
   { key: 'inventory', label: ({ t }) => t('inventory'), icon: 'inventory_2_outlined', selectedIcon: 'inventory_2', Component: InventoryScreen },
-  { key: 'salesInvoices', label: ({ t }) => t('salesInvoices'), icon: 'receipt_outlined', selectedIcon: 'receipt', Component: soon('فواتير المبيعات') },
+  { key: 'salesInvoices', label: ({ t }) => t('salesInvoices'), icon: 'receipt_outlined', selectedIcon: 'receipt', Component: SalesInvoicesScreen },
   { key: 'serviceInventory', label: () => 'Service Inventory', icon: 'calculate_outlined', selectedIcon: 'calculate', Component: soon('جرد الخدمات اليومي') },
-  { key: 'customers', label: ({ t }) => t('customers'), icon: 'people_outline', selectedIcon: 'people', Component: soon('العملاء') },
+  { key: 'customers', label: ({ t }) => t('customers'), icon: 'people_outline', selectedIcon: 'people', Component: CustomersScreen },
   { key: 'reports', label: ({ t }) => t('reports'), icon: 'bar_chart_outlined', selectedIcon: 'bar_chart', Component: soon('التقارير') },
   { key: 'transactions', label: ({ tr }) => tr('سجل المعاملات', 'Transactions'), icon: 'history_outlined', selectedIcon: 'history', Component: soon('سجل المعاملات') },
   { key: 'providerOperations', label: ({ tr }) => tr('عمليات المزودات', 'Provider Operations'), icon: 'swap_horiz_outlined', selectedIcon: 'swap_horiz', Component: soon('عمليات المزودات') },

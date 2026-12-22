@@ -73,7 +73,7 @@ export function Field({ label, value, onChange, hint, helper, error, icon, suffi
   );
 }
 
-export type Option<T> = { value: T; label: string };
+export type Option<T> = { value: T; label: string; color?: string };
 
 type SelectProps<T> = { label?: string; value: T; options: Option<T>[]; onChange: (v: T) => void; hint?: string; icon?: IconName; dense?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>; testID?: string };
 
@@ -112,7 +112,7 @@ function Menu<T>({ x, y, w, h, options, value, onPick }: { x: number; y: number;
     <ScrollView role="menu" style={{ position: 'absolute', top, left: Math.max(8, Math.min(x + w - width, win.width - width - 8)), width, maxHeight: height, backgroundColor: theme.dialog, borderRadius: radius.xs, borderWidth: 1, borderColor: theme.border, boxShadow: '0px 4px 12px rgba(0,0,0,0.25)' }} contentContainerStyle={{ paddingVertical: 8 }}>
       {options.map((o, i) => (
         <Tap key={i} role="menuitem" label={o.label} onPress={() => onPick(o)} style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, backgroundColor: o.value === value ? alpha(C.blue600, 0.1) : undefined }}>
-          <Txt size={15} lines={2}>{o.label}</Txt>
+          <Txt size={15} lines={2} color={o.color}>{o.label}</Txt>
         </Tap>
       ))}
     </ScrollView>
@@ -284,4 +284,16 @@ export function Suggest({ options, value, onChange, ...field }: Omit<FieldProps,
       ) : null}
     </Col>
   );
+}
+
+export type MenuItem = { label: string; color?: string; onPress: () => void };
+
+/** PopupMenuButton: the three dots. */
+export function MenuButton({ items, label, testID }: { items: MenuItem[]; label: string; testID?: string }) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const open = () => ref.current?.measureInWindow((x, y, w, h) => {
+    void showDialog<Option<number>>((close) => <Menu x={x} y={y} w={w} h={h} options={items.map((m, i) => ({ value: i, label: m.label, color: m.color }))} value={-1} onPick={close} />, { plain: true })
+      .then((o) => { if (o) items[o.value]!.onPress(); });
+  });
+  return <View ref={ref} collapsable={false}><IconButton testID={testID} icon="more_vert" label={label} onPress={open} /></View>;
 }
