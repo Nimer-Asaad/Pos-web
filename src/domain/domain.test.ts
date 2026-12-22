@@ -9,7 +9,7 @@ import { addRepairPart, deleteRepair, deliverRepair, receiveRepair, removeRepair
 import { dashboard, inMaintenance, profitBreakdown, salesSummary, topParts, transactions } from './reports';
 import { reverse, undoReverse } from './reversal';
 import { belowCost, changeDue, checkoutSale, discountProblem, invoiceNumbers, returnSale } from './sales';
-import { addElectricity, addFarahnet, addService, addSideRevenue, addTelelink, dailyInventory, saveDailyInventory, serviceMargin, serviceTypeOf, telelinkProfit, today } from './services';
+import { addElectricity, addFarahnet, addService, addSideRevenue, addTelelink, dailyInventory, saveDailyInventory, serviceMargin, serviceTotals, serviceTypeOf, telelinkProfit, today } from './services';
 import { cancelSupplierPayment, createPurchase, deleteSupplier, moveDiscountToPaid, paySupplier, purchasesList, returnPurchase, saveSupplier, supplierLedger, supplierSummary } from './suppliers';
 
 let db: Store;
@@ -259,6 +259,16 @@ describe('suppliers', () => {
 });
 
 describe('services', () => {
+  it('groups the day by balance, with everything PalPay under one', async () => {
+    await run(addService, { category: 'telelink', provider: 'telelink', amount: 5000, profit: 150 });
+    await run(addService, { category: 'telelink', provider: 'telelink', amount: 1000, profit: 30 });
+    await run(addService, { category: 'palpay', provider: 'electricity', amount: 10000 });
+    const totals = serviceTotals(db, new Date());
+    expect(totals.get('telelink')).toEqual({ sales: 6000, profit: 180 });
+    expect(totals.get('palpay')).toEqual({ sales: 10000, profit: 50 });
+    expect(totals.has('electricity')).toBe(false);
+  });
+
   test('electricity and mada always earn half a percent', async () => {
     await run(addService, { category: 'websites', provider: 'electricity', amount: 10000, profit: 900 });
     await run(addService, { category: 'websites', provider: 'fawry', amount: 10000, profit: 900 });

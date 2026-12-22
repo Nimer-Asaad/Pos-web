@@ -83,6 +83,19 @@ export function servicesOn(db: Reader, day: Date) {
   return newestFirst(db.all('serviceTransactions').filter((t) => t.status === 'normal' && isIn(t.createdAt)), createdAt);
 }
 
+export const inventoryProviders = { telelink: ['تيليلينك', 'Telelink'], palpay: ['بال باي', 'PalPay'], platform: ['المنصة', 'Platform'], fawry: ['فوري', 'Fawry'], farahnet: ['فرح نت', 'FarahNet'] } as const;
+
+/** What each provider's balance sold and earned that day. Everything in the PalPay category comes out of the PalPay balance. */
+export function serviceTotals(db: Reader, day: Date): Map<string, { sales: number; profit: number }> {
+  const out = new Map<string, { sales: number; profit: number }>();
+  for (const t of servicesOn(db, day)) {
+    const key = t.category === 'palpay' ? 'palpay' : t.provider;
+    const { sales, profit } = out.get(key) ?? { sales: 0, profit: 0 };
+    out.set(key, { sales: sales + t.amountCents, profit: profit + (t.profitCents ?? 0) });
+  }
+  return out;
+}
+
 // Provider operations
 type Operation = { customerName: string; amount: number; operatedAt: number; notes?: string | null };
 const stamp = () => ({ id: uuid(), createdAt: Date.now() });

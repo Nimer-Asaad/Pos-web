@@ -24,3 +24,5 @@ export function roundHalfAway(n: number): number {
 /** An amount as the user would type it: 2000 -> "20", 2050 -> "20.50". */
 export const moneyInput = (cents: number): string => (cents % 100 === 0 ? `${cents / 100}` : (cents / 100).toFixed(2));
 export const parseCount = (text: string): number => (/^[+-]?\d+$/.test(text.trim()) ? Number(text) : 0);
+/** "₪1234.50", the way the supplier screens write it: no thousands separator. */
+export const plainMoney = (cents: number, decimals = 2): string => `₪${(cents / 100).toFixed(decimals)}`;
