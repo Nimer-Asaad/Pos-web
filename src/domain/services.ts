@@ -114,3 +114,25 @@ export function telelinkProfit(amount: number, category: TelelinkCategory): Tele
   const final = base + bonus;
   return { percent, base, bonus, final, shownPercent: (final / amount) * 100, cost: amount - base, low: final < 100 };
 }
+
+// The other providers: what the shop is assumed to pay out of each amount.
+const COST: Record<string, number> = { bills: 0.985, balance: 0.97, electricity: 0.995, mada: 0.995, internet: 0.98, bundle: 0.9674, roaming: 0.9561 };
+export type PlatformType = 'balance' | 'bundle' | 'roaming';
+
+export function serviceTypeOf(category: string, provider: string, platform: PlatformType): string {
+  if (provider === 'electricity' || provider === 'mada') return provider;
+  if (provider === 'platform') return platform;
+  if (provider === 'farahnet') return 'internet';
+  if (provider === 'fawry') return 'bills';
+  return category === 'palpay' ? 'balance' : 'bills';
+}
+
+export type ServiceMargin = { profit: number; percent: number; loss: boolean; low: boolean; warning: string };
+
+export function serviceMargin(amount: number, serviceType: string): ServiceMargin | null {
+  if (amount <= 0) return null;
+  const profit = amount - roundHalfAway(amount * (COST[serviceType] ?? 0));
+  const loss = profit < 0;
+  const low = profit > 0 && profit < 100;
+  return { profit, percent: (profit / amount) * 100, loss, low, warning: loss ? 'Loss transaction - cost exceeds revenue' : low ? 'Profit is very low (less than 1 ILS)' : '' };
+}

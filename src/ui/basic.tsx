@@ -275,3 +275,19 @@ export function Screen({ title, badge: titleBadge, actions, children }: { title:
     </GradientBox>
   );
 }
+
+/** ListTile. */
+export function ListItem({ title, subtitle, leading, trailing, onPress, dense, padding = 16, style }: { title: ReactNode; subtitle?: ReactNode; leading?: ReactNode; trailing?: ReactNode; onPress?: () => void; dense?: boolean; padding?: number; style?: StyleProp<ViewStyle> }) {
+  const theme = useTheme();
+  const body = (
+    <Row gap={16} style={{ minHeight: dense ? 48 : 56, paddingHorizontal: padding, paddingVertical: dense ? 4 : 8 }}>
+      {leading}
+      <Col flex={1} style={{ minWidth: 0 }}>
+        {typeof title === 'string' ? <Txt v={dense ? 'mBodyMedium' : 'mBodyLarge'}>{title}</Txt> : title}
+        {typeof subtitle === 'string' ? <Txt v={dense ? 'mBodySmall' : 'mBodyMedium'} color={theme.sub}>{subtitle}</Txt> : subtitle}
+      </Col>
+      {trailing}
+    </Row>
+  );
+  return onPress ? <Tap onPress={onPress} style={style}>{body}</Tap> : <View style={style}>{body}</View>;
+}

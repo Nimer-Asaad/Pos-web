@@ -9,7 +9,7 @@ import { addRepairPart, deleteRepair, deliverRepair, receiveRepair, removeRepair
 import { dashboard, inMaintenance, profitBreakdown, salesSummary, topParts, transactions } from './reports';
 import { reverse, undoReverse } from './reversal';
 import { belowCost, changeDue, checkoutSale, discountProblem, returnSale } from './sales';
-import { addElectricity, addFarahnet, addService, addSideRevenue, addTelelink, dailyInventory, saveDailyInventory, telelinkProfit, today } from './services';
+import { addElectricity, addFarahnet, addService, addSideRevenue, addTelelink, dailyInventory, saveDailyInventory, serviceMargin, serviceTypeOf, telelinkProfit, today } from './services';
 import { cancelSupplierPayment, createPurchase, deleteSupplier, moveDiscountToPaid, paySupplier, purchasesList, returnPurchase, saveSupplier, supplierLedger, supplierSummary } from './suppliers';
 
 let db: Store;
@@ -36,7 +36,7 @@ describe('paying', () => {
 
   test('a discount below cost is refused, naming the product and the amounts', () => {
     const text = discountProblem(one, 4000);
-    for (const part of ['تم رفض الخصم', 'Test Product', '₪70.00', '₪60.00', '₪10.00']) expect(text).toContain(part);
+    for (const part of ['Discount rejected', 'Test Product', '₪70.00', '₪60.00', '₪10.00']) expect(text).toContain(part);
   });
 
   test('a discount down to the cost is fine', () => {
@@ -277,6 +277,14 @@ describe('services', () => {
     expect(telelinkProfit(10000, 'games')).toMatchObject({ base: 606, bonus: 100, final: 706 });
     expect(telelinkProfit(1000, 'balance')).toMatchObject({ final: 30, low: true });
     expect(telelinkProfit(0, 'games').final).toBe(0);
+  });
+
+  test('what the other providers earn', () => {
+    const margin = (category: string, provider: string, platform: 'balance' | 'bundle' | 'roaming' = 'balance') => serviceMargin(10000, serviceTypeOf(category, provider, platform))!.profit;
+    expect([margin('websites', 'platform'), margin('websites', 'platform', 'bundle'), margin('websites', 'platform', 'roaming')]).toEqual([300, 326, 439]);
+    expect([margin('websites', 'fawry'), margin('websites', 'farahnet'), margin('palpay', 'electricity'), margin('palpay', 'mada'), margin('palpay', 'other')]).toEqual([150, 200, 50, 50, 300]);
+    expect(serviceMargin(1000, 'bills')).toMatchObject({ profit: 15, low: true, loss: false });
+    expect(serviceMargin(0, 'bills')).toBeNull();
   });
 
   test('the period totals', async () => {

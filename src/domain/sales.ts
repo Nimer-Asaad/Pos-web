@@ -109,11 +109,11 @@ export function discountProblem(lines: PricedLine[], discount: number): string |
   const bad = belowCost(lines, discount);
   if (!bad) return null;
   return [
-    'تم رفض الخصم لأن السعر بعد الخصم أقل من سعر الجملة (Cost).',
-    `المنتج: ${bad.name}`,
-    `سعر الجملة: ${formatMoney(bad.cost)}`,
-    `السعر بعد الخصم: ${formatMoney(bad.net)}`,
-    `الفرق: ${formatMoney(bad.gap)}`,
+    'Discount rejected because discounted unit price is below cost.',
+    `Product: ${bad.name}`,
+    `Cost price: ${formatMoney(bad.cost)}`,
+    `Discounted price: ${formatMoney(bad.net)}`,
+    `Difference: ${formatMoney(bad.gap)}`,
   ].join('\n');
 }
 
