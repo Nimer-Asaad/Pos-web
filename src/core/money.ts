@@ -20,3 +20,7 @@ export const parseMoney = (text: string): number => roundHalfAway((parseDecimal(
 export function roundHalfAway(n: number): number {
   return n < 0 ? -Math.round(-n) || 0 : Math.round(n);
 }
+
+/** An amount as the user would type it: 2000 -> "20", 2050 -> "20.50". */
+export const moneyInput = (cents: number): string => (cents % 100 === 0 ? `${cents / 100}` : (cents / 100).toFixed(2));
+export const parseCount = (text: string): number => (/^[+-]?\d+$/.test(text.trim()) ? Number(text) : 0);
