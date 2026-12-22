@@ -1,33 +1,42 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import { ApiError, call } from '@/data/api';
 import { LoginScreen } from './LoginScreen';
-import { useAccount } from './session';
+import { findAccount, useSession } from './session';
 
-const mockAuth = { signInWithPassword: jest.fn(), onAuthStateChange: jest.fn() };
-jest.mock('@/data/db', () => ({ supabase: { get auth() { return mockAuth; } } }));
+let mockSignedOut: () => void;
+jest.mock('@/data/api', () => ({
+  ...jest.requireActual('@/data/api'),
+  hasServer: true,
+  call: jest.fn(),
+  onSignedOut: (cb: () => void) => { mockSignedOut = cb; },
+}));
+const answer = jest.mocked(call);
+const account = () => useSession.getState().account;
 
 test('a wrong password is said, and the program stays closed', async () => {
-  mockAuth.signInWithPassword.mockResolvedValue({ error: { status: 400 } });
   await render(<LoginScreen />);
   await fireEvent.press(screen.getByTestId('login-submit'));
-  expect(mockAuth.signInWithPassword).not.toHaveBeenCalled();
-  await fireEvent.changeText(screen.getByTestId('login-email'), ' a@b.c ');
+  expect(answer).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByTestId('login-name'), ' ali ');
   await fireEvent.changeText(screen.getByTestId('login-password'), 'test');
+  answer.mockRejectedValueOnce(new ApiError(401, ''));
   await fireEvent.press(screen.getByTestId('login-submit'));
-  expect(mockAuth.signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.c', password: 'test' });
-  expect(await screen.findByText('البريد أو كلمة المرور غير صحيحة')).toBeTruthy();
+  expect(answer).toHaveBeenCalledWith('login', { name: 'ali', password: 'test' });
+  expect(await screen.findByText('الاسم أو كلمة المرور غير صحيحة')).toBeTruthy();
+  expect(account()).toBeUndefined();
+  answer.mockRejectedValueOnce(new ApiError(429, ''));
+  await fireEvent.press(screen.getByTestId('login-submit'));
+  expect(await screen.findByText(/انتظر ربع ساعة/)).toBeTruthy();
 });
 
-test('follows who is signed in, and a renewed token is not a new person', async () => {
-  let tell!: (event: string, session: unknown) => void;
-  mockAuth.onAuthStateChange.mockImplementation((cb: typeof tell) => { tell = cb; return { data: { subscription: { unsubscribe() {} } } }; });
-  const seen: unknown[] = [];
-  function Probe() {
-    const account = useAccount();
-    if (seen.at(-1) !== account || !seen.length) seen.push(account);
-    return null;
-  }
-  await render(<Probe />);
-  for (const user of [null, { id: '1', email: 'a' }, { id: '1', email: 'a' }, null]) await act(async () => tell('x', user && { user }));
-  expect(seen).toEqual([undefined, null, { id: '1', email: 'a' }, null]);
+test('an unreachable server is not the same as being signed out', async () => {
+  answer.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  await expect(findAccount()).rejects.toThrow('Failed to fetch');
+  expect(account()).toBeUndefined();
+  answer.mockResolvedValueOnce({ id: '1', name: 'ali' });
+  await findAccount();
+  expect(account()).toEqual({ id: '1', name: 'ali' });
+  await act(async () => mockSignedOut());
+  expect(account()).toBeNull();
 });

@@ -11,20 +11,24 @@ import { signIn } from './session';
 export function LoginScreen() {
   const { t, tr } = useT();
   const theme = useTheme();
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
-    if (busy || !email.trim() || !password) return;
+    if (busy || !name.trim() || !password) return;
     setBusy(true);
     setError(null);
-    const result = await signIn(email, password);
+    const result = await signIn(name, password);
     // When it works this screen is already gone.
     if (result === 'ok') return;
     setBusy(false);
-    setError(result === 'wrong' ? tr('البريد أو كلمة المرور غير صحيحة', 'Wrong email or password') : tr('تعذر الاتصال. حاول مرة ثانية.', 'Could not connect. Try again.'));
+    setError({
+      wrong: tr('الاسم أو كلمة المرور غير صحيحة', 'Wrong name or password'),
+      wait: tr('محاولات كثيرة. انتظر ربع ساعة وحاول مرة ثانية.', 'Too many tries. Wait 15 minutes and try again.'),
+      offline: tr('تعذر الاتصال. حاول مرة ثانية.', 'Could not connect. Try again.'),
+    }[result]);
   };
 
   return (
@@ -36,10 +40,10 @@ export function LoginScreen() {
               <GradientBox colors={gradients.primary} style={{ padding: 16, borderRadius: radius.md }}><Icon name="point_of_sale" size={32} color="#FFFFFF" /></GradientBox>
               <Txt v="h3" color={theme.heading} center>{t('appTitle')}</Txt>
             </Col>
-            <Field testID="login-email" label={tr('البريد الإلكتروني', 'Email')} keyboard="email-address" value={email} onChange={setEmail} onSubmit={() => void submit()} />
+            <Field testID="login-name" label={tr('اسم المستخدم', 'User name')} value={name} onChange={setName} onSubmit={() => void submit()} />
             <Field testID="login-password" secure label={tr('كلمة المرور', 'Password')} value={password} onChange={setPassword} onSubmit={() => void submit()} />
             {error ? <Txt color={theme.error} center>{error}</Txt> : null}
-            <Button testID="login-submit" kind="gradient" label={tr('تسجيل الدخول', 'Sign in')} loading={busy} disabled={!email.trim() || !password} onPress={() => void submit()} />
+            <Button testID="login-submit" kind="gradient" label={tr('تسجيل الدخول', 'Sign in')} loading={busy} disabled={!name.trim() || !password} onPress={() => void submit()} />
           </Col>
         </AppCard>
       </ScrollView>

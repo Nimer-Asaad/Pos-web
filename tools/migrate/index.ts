@@ -1,9 +1,8 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { createClient } from '@supabase/supabase-js';
-
-import { SupabaseBackend } from '@/data/backends/supabase';
+import { makeCall } from '@/data/api';
+import { ServerBackend } from '@/data/backends/server';
 import { embedImages } from './images';
 import { compare, type Comparison, move } from './move';
 import { readSource } from './source';
@@ -26,15 +25,16 @@ function report(o: { folder: string; pushed: boolean; rows: Comparison[]; images
 }
 
 async function connect() {
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-  const email = process.env.POS_EMAIL;
+  const server = process.env.POS_SERVER?.replace(/\/+$/, '');
+  const name = process.env.POS_USER;
   const password = process.env.POS_PASSWORD;
-  if (!url || !key || !email || !password) throw new Error('--push needs EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, POS_EMAIL and POS_PASSWORD in .env');
-  const client = createClient(url, key, { auth: { persistSession: false } });
-  const { error } = await client.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-  return new SupabaseBackend(client);
+  if (!server || !name || !password) throw new Error('--push needs POS_SERVER, POS_USER and POS_PASSWORD in .env');
+  const { protocol, hostname } = new URL(server);
+  if (protocol !== 'https:' && hostname !== 'localhost') throw new Error('POS_SERVER must start with https://');
+  const response = await fetch(`${server}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, password }) });
+  const cookie = response.headers.getSetCookie()[0]?.split(';')[0];
+  if (!response.ok || !cookie) throw new Error(`Could not sign in to ${server} (${response.status})`);
+  return new ServerBackend(makeCall(`${server}/api`, { cookie }));
 }
 
 async function main() {

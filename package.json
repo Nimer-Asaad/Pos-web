@@ -6,7 +6,6 @@
     "@expo-google-fonts/cairo": "^0.4.2",
     "@expo/metro-runtime": "~58.0.19",
     "@react-native-async-storage/async-storage": "2.2.0",
-    "@supabase/supabase-js": "^2.121.0",
     "expo": "~58.1.4",
     "expo-asset": "~58.0.21",
     "expo-font": "~58.0.12",
@@ -27,6 +26,7 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "~19.3.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "jest": "^30.5.2",
@@ -50,12 +50,34 @@
   },
   "private": true,
   "jest": {
-    "preset": "jest-expo",
-    "moduleNameMapper": {
-      "^@/(.*)$": "<rootDir>/src/$1"
-    },
-    "setupFiles": [
-      "<rootDir>/jest.setup.js"
+    "projects": [
+      {
+        "displayName": "app",
+        "preset": "jest-expo",
+        "moduleNameMapper": {
+          "^@/(.*)$": "<rootDir>/src/$1"
+        },
+        "setupFiles": [
+          "<rootDir>/jest.setup.js"
+        ],
+        "testPathIgnorePatterns": [
+          "/node_modules/",
+          "<rootDir>/server/"
+        ]
+      },
+      {
+        "displayName": "server",
+        "testEnvironment": "node",
+        "moduleNameMapper": {
+          "^@/(.*)$": "<rootDir>/src/$1"
+        },
+        "testMatch": [
+          "<rootDir>/server/**/*.test.ts"
+        ],
+        "transform": {
+          "\\.tsx?$": "<rootDir>/server/jest-transform.cjs"
+        }
+      }
     ]
   }
 }

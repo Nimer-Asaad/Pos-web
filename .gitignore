@@ -46,3 +46,7 @@ yarn-error.*
 # shop data, never commit
 *.sqlite*
 migration-report.md
+
+# backups of the shop's data
+/backups/
+cookies.txt

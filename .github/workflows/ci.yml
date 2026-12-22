@@ -16,7 +16,7 @@ jobs:
       matrix:
         task: [typecheck, lint, test, build]
     services:
-      # For supabase/access.test.ts: the real SQL against a real database.
+      # For server/server.test.ts: the real server against a real database.
       postgres:
         image: postgres:17
         env:
@@ -33,3 +33,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run ${{ matrix.task }}
+
+  # The steps in README.md for a new server, on a real one.
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: server/deploy.test.sh
+      - if: failure()
+        run: docker compose logs
