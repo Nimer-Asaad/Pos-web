@@ -1,8 +1,22 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import App from '../App';
 
-test('the app starts', async () => {
+// The rail shows in landscape only.
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 1366, height: 768, scale: 1, fontScale: 1 }),
+}));
+
+test('opens in Arabic, shows all 14 screens and switches language', async () => {
   await render(<App />);
-  expect(screen.getByText('نظام نقطة البيع')).toBeTruthy();
+  expect(await screen.findByText('نظام نقطة البيع')).toBeTruthy();
+  expect(screen.getAllByTestId(/^nav-/)).toHaveLength(14);
+
+  await fireEvent.press(screen.getByTestId('nav-customers'));
+  expect(screen.getByTestId('nav-customers').props['aria-selected'] ?? screen.getByTestId('nav-customers').props.accessibilityState?.selected).toBe(true);
+
+  await fireEvent.press(screen.getByLabelText('اللغة'));
+  await fireEvent.press(await screen.findByLabelText('English'));
+  expect(await screen.findByText('POS System')).toBeTruthy();
 });
