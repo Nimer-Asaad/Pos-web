@@ -291,3 +291,23 @@ export function ListItem({ title, subtitle, leading, trailing, onPress, dense, p
   );
   return onPress ? <Tap onPress={onPress} style={style}>{body}</Tap> : <View style={style}>{body}</View>;
 }
+
+/** A Chip that only shows something. */
+export function Tag({ label, size = 14 }: { label: string; size?: number }) {
+  const theme = useTheme();
+  return (
+    <View style={{ alignSelf: 'flex-start', maxWidth: '100%', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 5, borderWidth: 1, borderColor: theme.divider, backgroundColor: theme.fill }}>
+      <Txt size={size} lines={1}>{label}</Txt>
+    </View>
+  );
+}
+
+/** Label at one end, value at the other. */
+export function Pair({ label, value, bold, color, size, labelColor }: { label: string; value: string; bold?: boolean; color?: string; size?: number; labelColor?: string }) {
+  return (
+    <Row gap={8} style={{ justifyContent: 'space-between' }}>
+      <Txt size={size} weight={bold ? '700' : '400'} color={labelColor} style={{ flexShrink: 1 }}>{label}</Txt>
+      <Txt size={size} weight={bold ? '700' : '400'} color={color}>{value}</Txt>
+    </Row>
+  );
+}

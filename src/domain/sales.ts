@@ -1,9 +1,10 @@
+import { fmtDate } from '@/core/dates';
 import { formatMoney, roundHalfAway } from '@/core/money';
 import { uuid } from '@/core/uuid';
 import type { Customer, Product, Sale, SaleItem } from '@/data/schema';
 import type { Reader, Tx } from '@/data/store';
 import { addDebt } from './debts';
-import { createdAt, moveStock, newestFirst, sum } from './util';
+import { byText, createdAt, moveStock, newestFirst, sum } from './util';
 
 export type CheckoutItem = { productId: string; qty: number; unitPrice: number };
 
@@ -118,3 +119,14 @@ export function discountProblem(lines: PricedLine[], discount: number): string |
 }
 
 export const changeDue = (paymentType: string, total: number, paid: number) => (paymentType === 'Credit' || paid < total ? 0 : paid - total);
+
+/** 20261222-001, counted per day among the given sales. */
+export function invoiceNumbers(sales: Sale[]): Map<string, string> {
+  const perDay = new Map<string, number>();
+  return new Map([...sales].sort((a, b) => a.createdAt - b.createdAt || byText(a.id, b.id)).map((s) => {
+    const day = fmtDate(new Date(s.createdAt)).replaceAll('-', '');
+    const n = (perDay.get(day) ?? 0) + 1;
+    perDay.set(day, n);
+    return [s.id, `${day}-${n.toString().padStart(3, '0')}`];
+  }));
+}
