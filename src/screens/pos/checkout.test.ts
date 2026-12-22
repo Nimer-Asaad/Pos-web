@@ -36,6 +36,15 @@ test('services alone make no sale; the chosen customer owes them', async () => {
   expect(db.all('cashDrawerEvents')).toMatchObject([{ notes: 'POS services' }]);
 });
 
+test('a customer owes only what was not paid', async () => {
+  const lines = [{ product: db.get('products', 'p')!, qty: 1 }];
+  const pay = (paid: number) => db.tx((tx) => checkout(tx, { ...base, lines, services: [service], customerId: 'c', paid }));
+  await pay(8000);
+  expect(db.all('debts')).toEqual([]);
+  await pay(4000);
+  expect(db.all('debts')).toMatchObject([{ sourceType: 'service', amount: 4000 }]);
+});
+
 test('nothing is saved when one product is gone', async () => {
   const lines = [{ product: db.get('products', 'p')!, qty: 1 }, { product: { ...db.get('products', 'p')!, id: 'gone' }, qty: 1 }];
   await expect(db.tx((tx) => checkout(tx, { ...base, lines, paid: 6000 }))).rejects.toThrow();
