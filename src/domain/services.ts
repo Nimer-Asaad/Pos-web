@@ -10,9 +10,9 @@ const FIXED = new Set(['electricity', 'mada']);
 /** Electricity and Mada always earn 0.5%, whatever was typed. */
 const serviceProfit = (provider: string, amount: number, profit: number | null | undefined) => (FIXED.has(provider) ? roundHalfAway(amount * 0.005) : (profit ?? 0));
 
-export type NewService = { category: string; provider: string; providerLabel?: string | null; customerName?: string | null; amount: number; profit?: number | null; notes?: string | null; saleId?: string | null };
+export type NewService = { category: string; provider: string; providerLabel?: string | null; customerName?: string | null; amount: number; profit?: number | null; notes?: string | null; saleId?: string | null; paid?: number };
 
-/** With a customer name the service is on credit: the customer is found or added, and owes the amount. */
+/** The customer named on a service is found or added, and owes what was not paid. */
 export function addService(tx: Tx, a: NewService): string {
   const id = uuid();
   const now = Date.now();
@@ -23,7 +23,7 @@ export function addService(tx: Tx, a: NewService): string {
   });
   if (name) {
     const customer = tx.where('customers', 'name', name)[0] ?? tx.insert('customers', { id: uuid(), name, createdAt: now });
-    addDebt(tx, { customerId: customer.id, customerName: name, customerPhone: customer.phone, sourceType: 'service', sourceId: id, amount: a.amount, note: a.notes, createdAt: now });
+    addDebt(tx, { customerId: customer.id, customerName: name, customerPhone: customer.phone, sourceType: 'service', sourceId: id, amount: a.amount - (a.paid ?? 0), note: a.notes, createdAt: now });
   }
   return id;
 }

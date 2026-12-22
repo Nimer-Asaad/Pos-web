@@ -14,7 +14,13 @@ export function checkout(tx: Tx, c: Checkout): string | null {
       })
     : null;
   const customerName = tx.get('customers', c.customerId)?.name;
-  for (const { id: _, ...s } of c.services) addService(tx, { ...s, customerName: s.customerName ?? customerName, saleId });
+  // The money covers the products first, then the services in order.
+  let left = Math.max(0, c.paid - (tx.get('sales', saleId)?.total ?? 0));
+  for (const { id: _, ...s } of c.services) {
+    const paid = Math.min(left, s.amount);
+    left -= paid;
+    addService(tx, { ...s, customerName: s.customerName ?? customerName, saleId, paid });
+  }
   openDrawer(tx, saleId ? `POS sale ${saleId.slice(0, 6)}` : 'POS services');
   return saleId;
 }
