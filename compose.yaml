@@ -4,6 +4,7 @@ name: pos
 x-database: &database
   image: postgres:17
   restart: unless-stopped
+  mem_limit: 512m
 
 services:
   db:
@@ -21,13 +22,18 @@ services:
   app:
     build: .
     restart: unless-stopped
+    # Only this machine reaches it here. Another web server on it can pass the site on.
+    ports: ['127.0.0.1:${PORT:-3080}:3000']
+    mem_limit: 512m
     environment:
       DATABASE_URL: postgres://pos:${DB_PASSWORD}@db:5432/pos
     depends_on:
       db: { condition: service_healthy }
 
-  # The only door to the outside. Gets the HTTPS certificate and renews it.
+  # The door to the outside. Gets the HTTPS certificate and renews it.
+  # Left out where another web server already has ports 80 and 443: ./setup.sh <domain> <port>
   caddy:
+    profiles: [caddy]
     image: caddy:2
     restart: unless-stopped
     ports: ['80:80', '443:443']

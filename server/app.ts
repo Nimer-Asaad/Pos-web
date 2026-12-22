@@ -85,7 +85,7 @@ export function createApp(pool: Pool, webFolder: string) {
   }
 
   function watch(req: IncomingMessage, res: ServerResponse) {
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).write(':\n\n');
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' }).write(':\n\n');
     watchers.set(res, tokenOf(req));
     res.on('close', () => watchers.delete(res));
   }

@@ -37,8 +37,12 @@ jobs:
   # The steps in README.md for a new server, on a real one.
   deploy:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # An empty server, and one that already has other sites.
+        server: ['', shared]
     steps:
       - uses: actions/checkout@v4
-      - run: server/deploy.test.sh
+      - run: server/deploy.test.sh ${{ matrix.server }}
       - if: failure()
         run: docker compose logs
