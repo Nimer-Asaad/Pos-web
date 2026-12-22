@@ -17,7 +17,9 @@ export interface Tx extends Reader {
 type Entry = { row: AnyRow; rev: number; seq: number };
 type TableData = { rows: Map<string, Entry>; list?: AnyRow[]; indexes: Map<string, Map<unknown, AnyRow[]>> };
 
-const MAX_ATTEMPTS = 5;
+const MAX_ATTEMPTS = 10;
+/** A random wait that grows, so a busy device cannot keep beating a slower one to the same rows. */
+const backoff = (attempt: number) => new Promise((r) => setTimeout(r, Math.random() * 25 * 2 ** Math.min(attempt, 5)));
 
 export class Store implements Reader {
   version = 0;
@@ -86,6 +88,7 @@ export class Store implements Reader {
           else await this.pull();
           return result;
         }
+        await backoff(attempt);
         await this.pull();
       }
       throw new Error('The data kept changing on another device. Try again.');

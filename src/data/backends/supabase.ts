@@ -9,6 +9,8 @@ type RemoteChange = { t: string; id: string; row: RemoteRow | null; rev: number;
 const PAGE = 2000;
 const POLL_MS = 20_000;
 const CONFLICT = 'P0409';
+/** The code pos_pull and pos_push answer with for an account that is not in pos_staff. */
+export const NOT_ALLOWED = '42501';
 
 const remoteName = Object.fromEntries(tableNames.map((t) => [t, snake(t)])) as Record<TableName, string>;
 const localName = Object.fromEntries(tableNames.map((t) => [snake(t), t])) as Record<string, TableName>;

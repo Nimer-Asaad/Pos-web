@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { ScrollView } from 'react-native';
 
+import { signOut } from '@/app/session';
 import { useT } from '@/core/i18n';
 import { recoveryCode, useSettings, type Lang, type ThemeMode } from '@/core/settings';
 import { useTheme } from '@/core/theme';
@@ -118,6 +119,11 @@ export function SettingsScreen() {
             { icon: 'backup_rounded', color: M.green[500], title: tr('إضافة بيانات تجريبية', 'Seed Sample Data'), subtitle: tr('إضافة البيانات الأولية للاختبار', 'Add initial sample data for testing'), onPress: () => void samples() },
           ]} />
         </Section>
+        {cloud ? (
+          <Section title={tr('الحساب', 'Account')}>
+            <Items items={[{ icon: 'logout', title: tr('تسجيل الخروج', 'Sign out'), subtitle: tr('من هذا الجهاز فقط', 'On this device only'), onPress: () => void signOut() }]} />
+          </Section>
+        ) : null}
       </ScrollView>
     </Screen>
   );

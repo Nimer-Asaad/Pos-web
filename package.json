@@ -25,11 +25,15 @@
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.17",
+    "pg": "^8.23.1",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -41,6 +45,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "jest",
     "db:sql": "WRITE_SQL=1 jest src/data/store.test.ts",
+    "migrate": "tsx --env-file-if-exists=.env tools/migrate/index.ts",
     "build": "expo export --platform web"
   },
   "private": true,
