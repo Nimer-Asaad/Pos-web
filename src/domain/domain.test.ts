@@ -6,7 +6,7 @@ import { customerHistory, recordPayment, upsertCustomer } from './customers';
 import { openDebtGroups, payDebts } from './debts';
 import { addProductWithStock, adjustStock, createProductWithSupplier, deleteProduct } from './products';
 import { addRepairPart, deleteRepair, deliverRepair, receiveRepair, removeRepairPart, repairLines } from './repairs';
-import { dashboard, inMaintenance, profitBreakdown, salesSummary, topParts, transactions } from './reports';
+import { allProfits, dashboard, inMaintenance, operationsOf, profitBreakdown, salesSummary, topParts, transactions } from './reports';
 import { reverse, undoReverse } from './reversal';
 import { belowCost, changeDue, checkoutSale, discountProblem, invoiceNumbers, returnSale } from './sales';
 import { addElectricity, addFarahnet, addService, addSideRevenue, addTelelink, dailyInventory, saveDailyInventory, serviceMargin, serviceTotals, serviceTypeOf, telelinkProfit, today } from './services';
@@ -310,6 +310,17 @@ describe('services', () => {
     const { id } = db.all('telelinkOperations')[0]!;
     await db.tx((tx) => reverse(tx, id, 'telelink'));
     expect(profitBreakdown(db, today()).telelinkProfit).toBe(0);
+  });
+
+  test('operations of one provider, found by name in the description', async () => {
+    const op = { customerName: 'x', operatedAt: Date.now() };
+    await run(addTelelink, { ...op, amount: 1000, operationType: 'Balance' });
+    await run(addService, { category: 'websites', provider: 'platform', amount: 200 });
+    await run(addService, { category: 'websites', provider: 'other', providerLabel: 'تيلي لينك', amount: 300 });
+    await run(addSideRevenue, { category: 'other', description: 'fawry', amount: 500 });
+    const amounts = (g: Parameters<typeof operationsOf>[2]) => operationsOf(db, today(), g).map((t) => t.amount).sort();
+    expect([amounts('telelink'), amounts('platform'), amounts('fawry'), amounts('farahnet'), amounts('sales')]).toEqual([[1000, 300], [200], [500], [], []]);
+    expect(allProfits(db, today())).toBe(520);
   });
 
   test('the daily count keeps what was not typed again', async () => {

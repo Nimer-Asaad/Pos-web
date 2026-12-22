@@ -2,28 +2,28 @@ import type { ComponentType } from 'react';
 
 import type { useT } from '@/core/i18n';
 import { CustomersScreen } from '@/screens/customers/CustomersScreen';
+import { DashboardScreen } from '@/screens/dashboard/DashboardScreen';
 import { DebtsScreen } from '@/screens/debts/DebtsScreen';
 import { InventoryScreen } from '@/screens/inventory/InventoryScreen';
 import { PosScreen } from '@/screens/pos/PosScreen';
 import { PurchasesScreen } from '@/screens/purchases/PurchasesScreen';
 import { RepairsScreen } from '@/screens/repairs/RepairsScreen';
+import { ProviderOperationsScreen } from '@/screens/reports/ProviderOperationsScreen';
+import { ReportsScreen } from '@/screens/reports/ReportsScreen';
+import { TransactionsScreen } from '@/screens/reports/TransactionsScreen';
 import { SalesInvoicesScreen } from '@/screens/sales/SalesInvoicesScreen';
 import { DailyInventoryScreen } from '@/screens/services/DailyInventoryScreen';
 import { SettingsScreen } from '@/screens/settings/SettingsScreen';
 import { SuppliersScreen } from '@/screens/suppliers/SuppliersScreen';
-import { EmptyState, Screen, type IconName } from '@/ui/basic';
+import type { IconName } from '@/ui/basic';
 
 export type ScreenProps = { onNavigate: (index: number) => void };
 type T = ReturnType<typeof useT>;
 export type Destination = { key: string; label: (t: T) => string; icon: IconName; selectedIcon: IconName; Component: ComponentType<ScreenProps> };
 
-const soon = (title: string) => function Soon() {
-  return <Screen title={title}><EmptyState message="قيد النقل" icon="build_outlined" /></Screen>;
-};
-
 /** Same order as the Flutter ShellScreen: the dashboard links to screens by this index. */
 export const destinations: Destination[] = [
-  { key: 'dashboard', label: ({ t }) => t('dashboard'), icon: 'dashboard_outlined', selectedIcon: 'dashboard', Component: soon('لوحة التحكم') },
+  { key: 'dashboard', label: ({ t }) => t('dashboard'), icon: 'dashboard_outlined', selectedIcon: 'dashboard', Component: DashboardScreen },
   { key: 'pos', label: ({ t }) => t('pos'), icon: 'point_of_sale_outlined', selectedIcon: 'point_of_sale', Component: PosScreen },
   { key: 'repairs', label: ({ t }) => t('repairs'), icon: 'build_outlined', selectedIcon: 'build', Component: RepairsScreen },
   { key: 'debts', label: () => 'Debts', icon: 'money_off_outlined', selectedIcon: 'money_off', Component: DebtsScreen },
@@ -33,8 +33,8 @@ export const destinations: Destination[] = [
   { key: 'salesInvoices', label: ({ t }) => t('salesInvoices'), icon: 'receipt_outlined', selectedIcon: 'receipt', Component: SalesInvoicesScreen },
   { key: 'serviceInventory', label: () => 'Service Inventory', icon: 'calculate_outlined', selectedIcon: 'calculate', Component: DailyInventoryScreen },
   { key: 'customers', label: ({ t }) => t('customers'), icon: 'people_outline', selectedIcon: 'people', Component: CustomersScreen },
-  { key: 'reports', label: ({ t }) => t('reports'), icon: 'bar_chart_outlined', selectedIcon: 'bar_chart', Component: soon('التقارير') },
-  { key: 'transactions', label: ({ tr }) => tr('سجل المعاملات', 'Transactions'), icon: 'history_outlined', selectedIcon: 'history', Component: soon('سجل المعاملات') },
-  { key: 'providerOperations', label: ({ tr }) => tr('عمليات المزودات', 'Provider Operations'), icon: 'swap_horiz_outlined', selectedIcon: 'swap_horiz', Component: soon('عمليات المزودات') },
+  { key: 'reports', label: ({ t }) => t('reports'), icon: 'bar_chart_outlined', selectedIcon: 'bar_chart', Component: ReportsScreen },
+  { key: 'transactions', label: ({ tr }) => tr('سجل المعاملات', 'Transactions'), icon: 'history_outlined', selectedIcon: 'history', Component: TransactionsScreen },
+  { key: 'providerOperations', label: ({ tr }) => tr('عمليات المزودات', 'Provider Operations'), icon: 'swap_horiz_outlined', selectedIcon: 'swap_horiz', Component: ProviderOperationsScreen },
   { key: 'settings', label: ({ t }) => t('settings'), icon: 'settings_outlined', selectedIcon: 'settings', Component: SettingsScreen },
 ];
