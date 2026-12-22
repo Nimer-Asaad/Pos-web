@@ -6,6 +6,7 @@
     "@expo-google-fonts/cairo": "^0.4.2",
     "@expo/metro-runtime": "~58.0.19",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@supabase/supabase-js": "^2.121.0",
     "expo": "~58.1.4",
     "expo-asset": "~58.0.21",
     "expo-font": "~58.0.12",
@@ -36,6 +37,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "jest",
+    "db:sql": "WRITE_SQL=1 jest src/data/store.test.ts",
     "build": "expo export --platform web"
   },
   "private": true,
