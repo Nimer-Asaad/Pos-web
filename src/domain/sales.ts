@@ -68,6 +68,7 @@ export function returnValue(db: Reader, sale: Sale, items: ReturnItem[]): Return
 export function returnSale(tx: Tx, saleId: string, items: ReturnItem[]): ReturnValue {
   const sale = tx.get('sales', saleId);
   if (!sale) throw new Error('Sale not found');
+  if (sale.status === 'reversed') throw new Error('Sale was cancelled');
   const now = Date.now();
   const back = items.filter((i) => i.qty > 0);
   const value = returnValue(tx, sale, back);

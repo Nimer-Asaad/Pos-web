@@ -103,7 +103,7 @@ function SaleDetails({ saleId, invoiceNumber, close }: { saleId: string; invoice
             <Txt size={20} weight="700" color={C.blue600}>{formatMoney(sale.total)}</Txt>
           </Row>
           <Row gap={8} style={{ marginTop: 16 }}>
-            <Button testID="sale-return" style={{ flex: 1 }} kind="outlined" icon="undo" textColor={M.orange[500]} label={tr('إرجاع', 'Return')} onPress={() => void showDialog((done) => <ReturnForm sale={sale} lines={lines} close={() => done()} />)} />
+            <Button testID="sale-return" disabled={sale.status === 'reversed'} style={{ flex: 1 }} kind="outlined" icon="undo" textColor={M.orange[500]} label={tr('إرجاع', 'Return')} onPress={() => void showDialog((done) => <ReturnForm sale={sale} lines={lines} close={() => done()} />)} />
             <Button style={{ flex: 1 }} icon="print" label={tr('طباعة', 'Print')} onPress={() => {
               snack(tr('اضغط زر الطباعة من أعلى شاشة المعاينة', 'Press the print button at the top of preview'));
               void previewSaleInvoice(saleId);

@@ -157,11 +157,35 @@ describe('sales', () => {
   test('cancelling and bringing back returns to the same state', async () => {
     const id = await sell();
     expect(await db.tx((tx) => reverse(tx, id, 'sale'))).toBe(true);
-    expect([qty('p'), balance(c), db.all('debts').length, salesSummary(db, today()).count]).toEqual([10, 0, 0, 0]);
+    expect([qty('p'), balance(c), openDebtGroups(db).length, salesSummary(db, today()).count]).toEqual([10, 0, 0, 0]);
+    await expect(db.tx((tx) => returnSale(tx, id, [{ saleItemId: db.where('saleItems', 'saleId', id)[0]!.id, qty: 1 }]))).rejects.toThrow('cancelled');
     expect(await db.tx((tx) => reverse(tx, id, 'sale'))).toBe(false);
     expect(await db.tx((tx) => undoReverse(tx, id, 'sale'))).toBe(true);
     expect([qty('p'), balance(c), db.all('debts')[0]!.amount]).toEqual([8, 14000, 14000]);
     expect(await db.tx((tx) => undoReverse(tx, id, 'sale'))).toBe(false);
+  });
+
+  test('what was paid on a debt stays paid when a cancelled operation comes back', async () => {
+    const id = await sell();
+    const cycle = async (row: string, type: 'sale' | 'service') => {
+      await db.tx((tx) => reverse(tx, row, type));
+      const during = openDebtByCustomer(db).get(c);
+      await db.tx((tx) => undoReverse(tx, row, type));
+      return [during, openDebtByCustomer(db).get(c)];
+    };
+    await run(payDebts, { customerId: c, amount: 4000 });
+    expect(await cycle(id, 'sale')).toEqual([undefined, 10000]);
+    await run(payDebts, { customerId: c, amount: 10000 });
+    expect(await cycle(id, 'sale')).toEqual([undefined, undefined]);
+
+    const service = await run(addService, { category: 'x', provider: 'fawry', customerName: db.get('customers', c)!.name, amount: 700 });
+    expect(await cycle(service, 'service')).toEqual([undefined, 700]);
+
+    // Cancelled in the old program, which deleted the debt.
+    const old = await sell();
+    await db.tx((tx) => { reverse(tx, old, 'sale'); for (const d of tx.where('debts', 'sourceId', old)) tx.remove('debts', d.id); });
+    await db.tx((tx) => undoReverse(tx, old, 'sale'));
+    expect(openDebtByCustomer(db).get(c)).toBe(14700);
   });
 
   test('deleting a product drops its lines', async () => {
@@ -184,7 +208,7 @@ describe('sales', () => {
     const id = await run(receiveRepair, { customerName: 'Omar', device: 'd', issue: 'i' });
     await run(deliverRepair, { repairId: id, finalCost: 5000, discount: 0, paidAtDelivery: 1000 });
     await db.tx((tx) => reverse(tx, id, 'repair'));
-    expect([db.all('debts').length, dashboard(db, today()).totalProfit]).toEqual([0, 0]);
+    expect([openDebtGroups(db).length, dashboard(db, today()).totalProfit]).toEqual([0, 0]);
     await db.tx((tx) => undoReverse(tx, id, 'repair'));
     expect(db.all('debts')).toMatchObject([{ customerName: 'Omar', amount: 4000 }]);
 
