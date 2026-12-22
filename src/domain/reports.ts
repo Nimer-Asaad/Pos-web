@@ -169,3 +169,25 @@ export function transactions(db: Reader, p: Period): Transaction[] {
     createdAt,
   );
 }
+
+/** Profit of everything in the transactions list, plus what suppliers took off. This one includes repairs and side revenue. */
+export const allProfits = (db: Reader, p: Period) => sum(transactions(db, p).filter((t) => t.status === 'normal'), (t) => t.profit) + supplierDiscounts(db, p);
+
+export type OperationGroup = 'telelink' | 'platform' | 'farahnet' | 'fawry' | 'sales';
+const providerNames: Record<string, string> = { 'تيلي لينك': 'telelink', 'tele link': 'telelink', 'المنصه': 'platform', 'المنصة': 'platform', 'فرح نت': 'farahnet' };
+
+/** A service names its provider only inside its description, between bullets in new records and dashes in old ones. */
+function mentions(description: string | null, provider: string) {
+  const text = description ?? '';
+  const parts = text.split(text.includes('•') ? '•' : ' - ').map((s) => s.trim().toLowerCase());
+  return parts.some((s) => (providerNames[s] ?? s) === provider) || text.toLowerCase().includes(provider);
+}
+
+/** The day's operations of one provider, or the plain sales. */
+export function operationsOf(db: Reader, p: Period, group: OperationGroup): Transaction[] {
+  return transactions(db, p).filter((t) => {
+    if (t.status !== 'normal') return false;
+    if (group === 'sales') return t.type === 'sale';
+    return t.type === group || ((t.type === 'service' || t.type === 'siderevenue') && mentions(t.description, group));
+  });
+}

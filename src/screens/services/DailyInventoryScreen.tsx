@@ -12,6 +12,7 @@ import { alpha, C, M } from '@/design/tokens';
 import { dailyInventory, inventoryProviders, saveDailyInventory, serviceTotals } from '@/domain/services';
 import { AppCard, Button, Col, Divider, IconButton, Row, Screen, Txt } from '@/ui/basic';
 import { Field, pickDate } from '@/ui/forms';
+import { Grid } from '@/ui/Grid';
 import { snack } from '@/ui/overlay';
 
 const useDay = create(() => ({ day: startOfDay(new Date()) }));
@@ -76,22 +77,20 @@ function ProviderCard({ provider, label, day, saved, sales, profit }: Props) {
 export function DailyInventoryScreen() {
   const { tr } = useT();
   const { day } = useDay();
-  const [width, setWidth] = useState(0);
   const saved = useQuery((d) => dailyInventory(d, day), [day]);
   const totals = useQuery((d) => serviceTotals(d, day), [day]);
-  const perRow = Math.max(1, Math.ceil(width / (450 + 16)));
   const pick = async () => {
     const picked = await pickDate({ initial: day, first: new Date(2024, 0, 1), last: new Date() });
     if (picked) useDay.setState({ day: startOfDay(picked) });
   };
   return (
     <Screen title={tr('جرد الخدمات اليومي', 'Daily Services Inventory')} actions={<IconButton icon="calendar_today" label={tr('اختيار التاريخ', 'Select date')} onPress={() => void pick()} />}>
-      <ScrollView onLayout={(e) => setWidth(e.nativeEvent.layout.width - 32)} contentContainerStyle={{ padding: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
-        {width > 0 ? Object.entries(inventoryProviders).map(([provider, [ar, en]]) => (
-          <View key={provider} style={{ width: (width - 16 * (perRow - 1)) / perRow }}>
-            <ProviderCard key={day.getTime()} provider={provider} label={tr(ar, en)} day={day} saved={saved.find((r) => r.provider === provider)} {...(totals.get(provider) ?? { sales: 0, profit: 0 })} />
-          </View>
-        )) : null}
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <Grid columns={(w) => Math.max(1, Math.ceil(w / (450 + 16)))}>
+          {Object.entries(inventoryProviders).map(([provider, [ar, en]]) => (
+            <ProviderCard key={`${day.getTime()} ${provider}`} provider={provider} label={tr(ar, en)} day={day} saved={saved.find((r) => r.provider === provider)} {...(totals.get(provider) ?? { sales: 0, profit: 0 })} />
+          ))}
+        </Grid>
       </ScrollView>
     </Screen>
   );
