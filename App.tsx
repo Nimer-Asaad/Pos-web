@@ -7,13 +7,16 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Platform, View, type ViewStyle } from 'react-native';
 
+import { LoginScreen } from '@/app/LoginScreen';
+import { signOut, useAccount } from '@/app/session';
 import { Shell } from '@/app/Shell';
 import { useSettings } from '@/core/settings';
 import { useTheme } from '@/core/theme';
 import { trNow } from '@/core/i18n';
-import { openDb } from '@/data/db';
-import { ErrorState, Loading } from '@/ui/basic';
-import { OverlayHost } from '@/ui/overlay';
+import { NOT_ALLOWED } from '@/data/backends/supabase';
+import { openDb, supabase } from '@/data/db';
+import { Button, Col, ErrorState, Loading } from '@/ui/basic';
+import { closeAllOverlays, OverlayHost } from '@/ui/overlay';
 
 export default function App() {
   const [fontsReady, fontError] = useFonts({
@@ -21,7 +24,10 @@ export default function App() {
     MaterialIcons: require('./assets/MaterialIcons.otf'),
   });
   const [settingsReady, setSettingsReady] = useState(false);
-  const [data, setData] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [data, setData] = useState<'loading' | 'ready' | 'failed' | 'refused'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  const account = useAccount();
+  const accountId = account?.id;
   const lang = useSettings((s) => s.lang);
   const theme = useTheme();
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
@@ -30,9 +36,23 @@ export default function App() {
     void useSettings.getState().load().finally(() => setSettingsReady(true));
   }, []);
   useEffect(() => {
-    if (data !== 'loading') return;
-    openDb().then(() => setData('ready'), () => setData('failed'));
-  }, [data]);
+    if (!accountId) return;
+    let gone = false;
+    let stop = () => {};
+    openDb().then((s) => {
+      if (gone) return s();
+      stop = s;
+      setData('ready');
+    }, (e: { code?: string }) => {
+      if (!gone) setData(e.code === NOT_ALLOWED ? 'refused' : 'failed');
+    });
+    return () => {
+      gone = true;
+      stop();
+      closeAllOverlays();
+      setData('loading');
+    };
+  }, [accountId, attempt]);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     document.documentElement.dir = dir;
@@ -44,8 +64,14 @@ export default function App() {
   if (!settingsReady || (!fontsReady && !fontError)) return <View style={{ flex: 1, backgroundColor: theme.scaffold }} />;
   return (
     <View {...root} style={[{ flex: 1, backgroundColor: theme.scaffold }, root.style]}>
-      {data === 'ready' ? <Shell /> : data === 'loading' ? <Loading /> : (
-        <ErrorState message={trNow('تعذر فتح البيانات. تأكد من الاتصال وحاول مرة ثانية.', 'Could not open the data. Check the connection and try again.')} onRetry={() => setData('loading')} />
+      {account === null ? <LoginScreen /> : account === undefined || data === 'loading' ? <Loading /> : data === 'ready' ? <Shell /> : (
+        <Col flex={1}>
+          <ErrorState
+            message={data === 'refused' ? trNow('هذا الحساب غير مصرح له باستخدام البرنامج.', 'This account may not use the program.') : trNow('تعذر فتح البيانات. تأكد من الاتصال وحاول مرة ثانية.', 'Could not open the data. Check the connection and try again.')}
+            onRetry={() => setAttempt((n) => n + 1)}
+          />
+          {supabase ? <Button kind="text" label={trNow('تسجيل الخروج', 'Sign out')} onPress={() => void signOut()} style={{ marginBottom: 24 }} /> : null}
+        </Col>
       )}
       <OverlayHost />
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
