@@ -5,6 +5,7 @@ import { CustomersScreen } from '@/screens/customers/CustomersScreen';
 import { DashboardScreen } from '@/screens/dashboard/DashboardScreen';
 import { DebtsScreen } from '@/screens/debts/DebtsScreen';
 import { InventoryScreen } from '@/screens/inventory/InventoryScreen';
+import { OrdersScreen } from '@/screens/orders/OrdersScreen';
 import { PosScreen } from '@/screens/pos/PosScreen';
 import { PurchasesScreen } from '@/screens/purchases/PurchasesScreen';
 import { RepairsScreen } from '@/screens/repairs/RepairsScreen';
@@ -37,4 +38,6 @@ export const destinations: Destination[] = [
   { key: 'transactions', label: ({ tr }) => tr('سجل المعاملات', 'Transactions'), icon: 'history_outlined', selectedIcon: 'history', Component: TransactionsScreen },
   { key: 'providerOperations', label: ({ tr }) => tr('عمليات المزودات', 'Provider Operations'), icon: 'swap_horiz_outlined', selectedIcon: 'swap_horiz', Component: ProviderOperationsScreen },
   { key: 'settings', label: ({ t }) => t('settings'), icon: 'settings_outlined', selectedIcon: 'settings', Component: SettingsScreen },
+  // Not in the original: orders from the public shop. Last, so the numbers above stay as they are.
+  { key: 'orders', label: ({ tr }) => tr('طلبات الموقع', 'Website Orders'), icon: 'shopping_cart_outlined', selectedIcon: 'shopping_cart', Component: OrdersScreen },
 ];

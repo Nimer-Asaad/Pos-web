@@ -2,24 +2,33 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 
 import type { Pool } from 'pg';
 
 import { cookieMaxAge, signIn, signOut, whoIs } from './auth.ts';
+import { readCatalog } from './catalog.ts';
+import { listOrders, placeOrder, setOrderStatus } from './orders.ts';
 
 const MAX_BODY = 32 * 1024 * 1024;
 const MAX_PAGE = 5000;
 const HEARTBEAT_MS = 25_000;
+const IMAGES = '/api/images/';
+const compress = promisify<string, Buffer>(gzip);
 const COOKIE = 'pos_session';
 /** Wrong passwords allowed from one address before it has to wait. */
 const TRIES = 10;
 const TRIES_MS = 15 * 60_000;
+/** Orders one address may send in that time, and how big one may be. */
+const ORDERS = 10;
+const MAX_ORDER = 64 * 1024;
 /** The code pos_push refuses with when a row changed meanwhile. */
 const CONFLICT = 'P0409';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.map': 'application/json',
-  '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2',
 };
 
 class HttpError extends Error {
@@ -34,13 +43,13 @@ function send(res: ServerResponse, status: number, body: unknown = {}) {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
 }
 
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function readJson(req: IncomingMessage, max = MAX_BODY): Promise<Record<string, unknown>> {
   // Another site's form cannot send this type, so it cannot act in the name of someone signed in here.
   if (!req.headers['content-type']?.startsWith('application/json')) throw new HttpError(415, 'JSON only');
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
-    if ((size += chunk.length) > MAX_BODY) throw new HttpError(413, 'Too large');
+    if ((size += chunk.length) > max) throw new HttpError(413, 'Too large');
     chunks.push(chunk);
   }
   try {
@@ -62,26 +71,64 @@ function setCookie(req: IncomingMessage, res: ServerResponse, token: string, max
 }
 
 /** The shop's server: the program's files, signing in, and the data for whoever signed in. */
-export function createApp(pool: Pool, webFolder: string) {
+export function createApp(pool: Pool, webFolder: string, imageFolder: string) {
+  let catalog: { rev: string; body: Promise<Buffer> } | undefined;
   const watchers = new Map<ServerResponse, string | undefined>();
   const failures = new Map<string, { count: number; until: number }>();
+  const orders: typeof failures = new Map();
+
+  /** Counts one more try from this address, and refuses when it had too many. */
+  function limit(tries: typeof failures, address: string, most: number) {
+    const now = Date.now();
+    for (const [k, v] of tries) if (v.until < now) tries.delete(k);
+    const entry = tries.get(address) ?? { count: 0, until: now + TRIES_MS };
+    if (entry.count >= most) throw new HttpError(429, 'Too many tries');
+    entry.count++;
+    tries.set(address, entry);
+  }
 
   async function login(req: IncomingMessage, res: ServerResponse) {
     const { name, password } = await readJson(req);
     if (typeof name !== 'string' || typeof password !== 'string' || password.length > 1000) throw new HttpError(400, 'name and password');
-    const now = Date.now();
-    for (const [k, v] of failures) if (v.until < now) failures.delete(k);
     const address = addressOf(req);
     // Counted before the check, so many guesses sent at once count as well.
-    const entry = failures.get(address) ?? { count: 0, until: now + TRIES_MS };
-    if (entry.count >= TRIES) throw new HttpError(429, 'Too many tries');
-    entry.count++;
-    failures.set(address, entry);
+    limit(failures, address, TRIES);
     const session = await signIn(pool, name, password);
     if (!session) throw new HttpError(401, 'Wrong name or password');
     failures.delete(address);
     setCookie(req, res, session.token, cookieMaxAge);
     send(res, 200, session.user);
+  }
+
+  async function order(req: IncomingMessage, res: ServerResponse) {
+    const body = await readJson(req, MAX_ORDER);
+    limit(orders, addressOf(req), ORDERS);
+    const saved = await placeOrder(pool, body);
+    if (saved === 'bad') throw new HttpError(400, 'name, phone, address and items');
+    if (saved === 'changed') throw new HttpError(409, 'The products changed');
+    send(res, 200, saved);
+  }
+
+  /** What visitors see without signing in. Built again only after something in the shop's data changed. */
+  async function showCatalog(res: ServerResponse) {
+    const { rev } = (await pool.query<{ rev: string }>('select rev from pos_meta')).rows[0]!;
+    if (catalog?.rev !== rev) {
+      const made = { rev, body: readCatalog(pool).then((c) => compress(JSON.stringify(c))) };
+      catalog = made;
+      made.body.catch(() => { if (catalog === made) catalog = undefined; });
+    }
+    const body = await catalog.body;
+    res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': body.length, 'cache-control': 'no-cache' }).end(body);
+  }
+
+  /** Pictures saved by the importer. A new picture gets a new name. */
+  async function image(name: string, res: ServerResponse) {
+    if (!/^[\w-]+\.(jpg|png|webp|gif)$/.test(name)) throw new HttpError(404, 'Not found');
+    const full = path.join(imageFolder, name);
+    const info = await stat(full).catch(() => null);
+    if (!info?.isFile()) throw new HttpError(404, 'Not found');
+    res.writeHead(200, { 'content-type': TYPES[path.extname(name)]!, 'content-length': info.size, 'cache-control': 'public, max-age=31536000, immutable' });
+    createReadStream(full).on('error', () => res.destroy()).pipe(res);
   }
 
   function watch(req: IncomingMessage, res: ServerResponse) {
@@ -95,6 +142,9 @@ export function createApp(pool: Pool, webFolder: string) {
   async function api(route: string, req: IncomingMessage, res: ServerResponse) {
     if (route === 'POST /api/login') return login(req, res);
     if (route === 'GET /api/health') return void send(res, 200, (await pool.query('select rev from pos_meta')).rows[0]);
+    if (route === 'GET /api/catalog') return showCatalog(res);
+    if (route === 'POST /api/order') return order(req, res);
+    if (route.startsWith(`GET ${IMAGES}`)) return image(route.slice(4 + IMAGES.length), res);
     const token = tokenOf(req);
     const user = await whoIs(pool, token);
     if (!user) throw new HttpError(401, 'Sign in first');
@@ -109,6 +159,13 @@ export function createApp(pool: Pool, webFolder: string) {
         return send(res, 200);
       case 'GET /api/watch':
         return watch(req, res);
+      case 'GET /api/orders':
+        return send(res, 200, await listOrders(pool));
+      case 'POST /api/order-status': {
+        const { id, status } = await readJson(req);
+        if (!(await setOrderStatus(pool, id, status))) throw new HttpError(400, 'id and status');
+        return send(res, 200);
+      }
       case 'POST /api/pull': {
         const { since, page } = await readJson(req);
         if (!Number.isSafeInteger(since) || !Number.isSafeInteger(page) || (page as number) < 1 || (page as number) > MAX_PAGE) throw new HttpError(400, 'since and page');

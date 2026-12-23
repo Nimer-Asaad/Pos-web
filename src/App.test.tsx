@@ -8,10 +8,10 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: () => ({ width: 1366, height: 768, scale: 1, fontScale: 1 }),
 }));
 
-test('opens in Arabic, shows all 14 screens and switches language', async () => {
+test('opens in Arabic, shows the 14 screens and the orders and switches language', async () => {
   await render(<App />);
   expect(await screen.findByText('نظام نقطة البيع')).toBeTruthy();
-  expect(screen.getAllByTestId(/^nav-/)).toHaveLength(14);
+  expect(screen.getAllByTestId(/^nav-/)).toHaveLength(15);
 
   await fireEvent.press(screen.getByTestId('nav-customers'));
   expect(screen.getByTestId('nav-customers').props['aria-selected'] ?? screen.getByTestId('nav-customers').props.accessibilityState?.selected).toBe(true);

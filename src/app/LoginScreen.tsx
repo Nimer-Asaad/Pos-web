@@ -8,7 +8,7 @@ import { AppCard, Button, Col, GradientBox, Icon, Txt } from '@/ui/basic';
 import { Field } from '@/ui/forms';
 import { signIn } from './session';
 
-export function LoginScreen() {
+export function LoginScreen({ onBack }: { onBack?: () => void }) {
   const { t, tr } = useT();
   const theme = useTheme();
   const [name, setName] = useState('');
@@ -44,6 +44,7 @@ export function LoginScreen() {
             <Field testID="login-password" secure label={tr('كلمة المرور', 'Password')} value={password} onChange={setPassword} onSubmit={() => void submit()} />
             {error ? <Txt color={theme.error} center>{error}</Txt> : null}
             <Button testID="login-submit" kind="gradient" label={tr('تسجيل الدخول', 'Sign in')} loading={busy} disabled={!name.trim() || !password} onPress={() => void submit()} />
+            {onBack ? <Button testID="login-back" kind="text" label={tr('تصفح المنتجات', 'Browse the products')} onPress={onBack} /> : null}
           </Col>
         </AppCard>
       </ScrollView>

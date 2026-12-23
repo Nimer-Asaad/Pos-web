@@ -8,12 +8,14 @@ import { useEffect, useState } from 'react';
 import { Platform, View, type ViewStyle } from 'react-native';
 
 import { LoginScreen } from '@/app/LoginScreen';
+import { useLoginPage } from '@/app/loginPage';
 import { findAccount, useSession } from '@/app/session';
 import { Shell } from '@/app/Shell';
 import { useSettings } from '@/core/settings';
 import { useTheme } from '@/core/theme';
 import { trNow } from '@/core/i18n';
 import { openDb } from '@/data/db';
+import { StoreScreen } from '@/screens/store/StoreScreen';
 import { ErrorState, Loading } from '@/ui/basic';
 import { closeAllOverlays, OverlayHost } from '@/ui/overlay';
 
@@ -29,6 +31,7 @@ export default function App() {
   const accountId = account?.id;
   const lang = useSettings((s) => s.lang);
   const theme = useTheme();
+  const [loginOpen, showLogin] = useLoginPage();
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
 
   useEffect(() => {
@@ -59,14 +62,14 @@ export default function App() {
     if (Platform.OS !== 'web') return;
     document.documentElement.dir = dir;
     document.documentElement.lang = lang;
-    document.title = 'POS System';
-  }, [dir, lang]);
+    document.title = account === null && !loginOpen ? 'TopLink' : 'POS System';
+  }, [dir, lang, account, loginOpen]);
 
   const root = Platform.OS === 'web' ? { dir } : { style: { direction: dir } as ViewStyle };
   if (!settingsReady || (!fontsReady && !fontError)) return <View style={{ flex: 1, backgroundColor: theme.scaffold }} />;
   return (
     <View {...root} style={[{ flex: 1, backgroundColor: theme.scaffold }, root.style]}>
-      {account === null ? <LoginScreen /> : data === 'failed' ? (
+      {account === null ? loginOpen ? <LoginScreen onBack={() => showLogin(false)} /> : <StoreScreen onSignIn={() => showLogin(true)} /> : data === 'failed' ? (
         <ErrorState
           message={trNow('تعذر فتح البيانات. تأكد من الاتصال وحاول مرة ثانية.', 'Could not open the data. Check the connection and try again.')}
           onRetry={() => { setData('loading'); setAttempt((n) => n + 1); }}

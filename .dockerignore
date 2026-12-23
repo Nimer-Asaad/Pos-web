@@ -6,3 +6,4 @@ dist
 backups
 *.sqlite*
 migration-report.md
+images
