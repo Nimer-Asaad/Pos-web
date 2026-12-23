@@ -11,8 +11,11 @@ export function connect() {
   return pool;
 }
 
-/** Makes the tables in an empty database. One that already has them is left alone. */
+const sql = (name: string) => readFile(path.join(import.meta.dirname, name), 'utf8');
+
+/** Makes the tables that are not there yet. Ones that are there are left alone. */
 export async function prepare(pool: Pool) {
   const { rows } = await pool.query<{ there: boolean }>("select to_regclass('public.pos_meta') is not null as there");
-  if (!rows[0]!.there) await pool.query(await readFile(path.join(import.meta.dirname, 'schema.sql'), 'utf8'));
+  if (!rows[0]!.there) await pool.query(await sql('schema.sql'));
+  await pool.query(await sql('shop.sql'));
 }

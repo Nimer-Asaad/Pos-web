@@ -1,5 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
@@ -14,9 +14,10 @@ import { ServerBackend } from '@/data/backends/server';
 import { schema, snake, tableNames } from '@/data/schema';
 import { addSamples } from '@/data/seed';
 import { Store } from '@/data/store';
-import { addProductWithStock } from '@/domain/products';
+import { addProductWithStock, updateProduct } from '@/domain/products';
 import { checkoutSale } from '@/domain/sales';
 import { move } from '../tools/migrate/move';
+import { type Entry, save } from './atoz';
 
 // The real server program against a real, empty database.
 const url = process.env.TEST_DATABASE_URL;
@@ -27,7 +28,7 @@ const root = `http://localhost:${PORT}`;
 suite('the server', () => {
   const pool = new Pool({ connectionString: url });
   const password = randomBytes(9).toString('hex');
-  const env = { ...process.env, DATABASE_URL: url, PORT: String(PORT), WEB_FOLDER: '' };
+  const env = { ...process.env, DATABASE_URL: url, PORT: String(PORT), WEB_FOLDER: '', IMAGE_FOLDER: '' };
   let server: ChildProcess;
   let cookie = '';
 
@@ -41,6 +42,8 @@ suite('the server', () => {
     env.WEB_FOLDER = mkdtempSync(path.join(tmpdir(), 'pos-web-'));
     writeFileSync(path.join(env.WEB_FOLDER, 'index.html'), '<title>POS</title>');
     writeFileSync(path.join(env.WEB_FOLDER, '..', 'pos-outside.txt'), 'outside');
+    env.IMAGE_FOLDER = mkdtempSync(path.join(tmpdir(), 'pos-images-'));
+    writeFileSync(path.join(env.IMAGE_FOLDER, 'atoz-1-ab.jpg'), 'picture');
     server = spawn('node', ['server/index.ts'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
     await once(server.stdout!, 'data');
     users(['add', 'Ali'], `${password}\n`);
@@ -70,6 +73,68 @@ suite('the server', () => {
       expect((await fetch(`${root}/api/watch`, { headers: { cookie: as } })).status).toBe(401);
     }
     expect((await pool.query("select 1 from customers where id = 'x'")).rowCount).toBe(0);
+  });
+
+  describe('the public shop', () => {
+    const entry = (id: string, more: Partial<Entry> = {}): Entry => ({
+      id, name: `Case - ${id}`, sku: `SKU-${id}`, sell: 5000, cost: 3033, available: true, image: 'https://site/a.jpg',
+      card: 'atoz-9', cardName: 'Case', cardImage: 'https://site/a.jpg', category: 'Phones', subcategory: 'Cases', options: ['Colour'], choice: [id], ...more,
+    });
+    const pictures = new Map([['https://site/a.jpg', '/api/images/atoz-1-ab.jpg']]);
+    const catalog = () => fetch(`${root}/api/catalog`).then((r) => r.json());
+    const order = (body: object, from = '7.7.7.7') => fetch(`${root}/api/order`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': from }, body: JSON.stringify({ key: randomUUID(), name: 'Sami', phone: '٠٥٩٩ ١٢٣-٤٥٦', address: 'Nablus', ...body }) });
+
+    test('shows the products and never what they cost', async () => {
+      await new Store(backend()).tx((tx) => addProductWithStock(tx, { id: 'own', name: 'own', category: 'c', sellPrice: 5000, costPrice: 3033, qty: 7, trackImei: false, createdAt: 1 }));
+      expect(await save(pool, [entry('atoz-1'), entry('atoz-2', { sell: 0, available: false, image: null })], pictures)).toEqual({ added: 2, changed: 0, gone: 0 });
+      const image = '/api/images/atoz-1-ab.jpg';
+      expect(await catalog()).toEqual([{
+        id: 'atoz-9', name: 'Case', category: 'Phones', subcategory: 'Cases', image, options: ['Colour'],
+        items: [{ id: 'atoz-1', price: 5000, image, available: true, choice: ['atoz-1'] }, { id: 'atoz-2', price: null, image: null, available: false, choice: ['atoz-2'] }],
+      }]);
+      const picture = await fetch(`${root}${image}`);
+      expect([picture.headers.get('content-type'), await picture.text()]).toEqual(['image/jpeg', 'picture']);
+      for (const name of ['missing.jpg', '..%2fpos-outside.txt', 'atoz-1-ab.txt']) expect((await fetch(`${root}/api/images/${name}`)).status).toBe(404);
+    });
+
+    test('a new import follows the supplier and leaves alone what the shop changed', async () => {
+      const store = new Store(backend());
+      await store.refresh();
+      expect(store.get('products', 'atoz-1')).toMatchObject({ name: 'Case - atoz-1', barcode: 'SKU-atoz-1', supplierId: 'atoz', costPrice: 3033, qty: 0 });
+      await store.tx((tx) => updateProduct(tx, 'atoz-1', { sellPrice: 6000, qty: 4, name: 'mine' }));
+      const next = [entry('atoz-1', { sell: 5500, cost: 3100 }), entry('atoz-3')];
+      expect(await save(pool, next, pictures)).toEqual({ added: 1, changed: 1, gone: 1 });
+      expect(await save(pool, next, pictures)).toEqual({ added: 0, changed: 0, gone: 0 });
+      await store.refresh();
+      expect(store.get('products', 'atoz-1')).toMatchObject({ name: 'mine', sellPrice: 6000, costPrice: 3100, qty: 4 });
+      expect(store.get('products', 'atoz-2')).toBeDefined();
+      expect((await catalog())[0].items.map((i: { id: string; price: number }) => [i.id, i.price])).toEqual([['atoz-1', 6000], ['atoz-3', 5000]]);
+      await save(pool, [entry('atoz-1', { sell: 5500, cost: 3100 }), entry('atoz-3', { sell: 5200 })], pictures);
+      expect((await catalog())[0].items[1].price).toBe(5200);
+    });
+
+    test('an order is saved once, at the shop\'s own prices, and only the shop reads it', async () => {
+      const items = [{ id: 'atoz-1', qty: 2 }, { id: 'atoz-3', qty: 1 }];
+      const key = randomUUID();
+      const [one, two] = [await order({ key, items, total: 17200 }), await order({ key, items, total: 17200 })];
+      expect([one.status, await one.json()]).toEqual([200, await two.json()]);
+      const refused = [{ items, total: 1 }, { items: [{ id: 'own', qty: 1 }], total: 5000 }, { items: [{ id: 'atoz-2', qty: 1 }], total: 0 }];
+      for (const body of refused) expect((await order(body)).status).toBe(409);
+      for (const body of [{ items: [], total: 0 }, { items: [{ id: 'atoz-1', qty: -1 }], total: -6000 }, { items, total: 17200, phone: '12' }, { items, total: 17200, name: ' ' }]) expect((await order(body, '7.7.7.8')).status).toBe(400);
+      expect((await fetch(`${root}/api/orders`)).status).toBe(401);
+      const post = makeCall(`${root}/api`, { cookie });
+      const [saved, ...others] = (await post('orders')) as { id: number }[];
+      expect(others).toEqual([]);
+      expect(saved).toMatchObject({ name: 'Sami', phone: '0599123456', total: 17200, status: 'new', items: [{ id: 'atoz-1', name: 'mine', qty: 2, price: 6000 }, { id: 'atoz-3', qty: 1, price: 5200 }] });
+      await expect(post('order-status', { id: saved!.id, status: 'nonsense' })).rejects.toEqual(status(400));
+      await post('order-status', { id: saved!.id, status: 'confirmed' });
+      expect(await post('orders')).toMatchObject([{ status: 'confirmed' }]);
+    });
+
+    test('one address cannot flood the shop with orders', async () => {
+      const answers = await Promise.all([...Array(12)].map(() => order({ items: [], total: 0 }, '7.7.7.9')));
+      expect(answers.filter((r) => r.status === 429)).toHaveLength(2);
+    });
   });
 
   test('only the right password opens, and guessing is stopped', async () => {

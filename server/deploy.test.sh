@@ -36,6 +36,8 @@ fi
 echo "$password" | docker compose exec -T app node server/users.ts add علي
 expect 'the page opens over https' "$(curl -sko /dev/null -w '%{http_code}' $site/)" 200
 expect 'http goes to https' "$(curl -so /dev/null -w '%{http_code}' http://localhost/)" 308
+expect 'visitors get the products page' "$(curl -sk --compressed $site/api/catalog)" '[]'
+expect 'pictures can be saved' "$(docker compose exec -T app sh -c 'touch images/x && rm images/x && echo yes')" yes
 expect 'data is closed without an account' "$(curl -sko /dev/null -w '%{http_code}' $site/api/me)" 401
 expect 'only the web is open to the outside' "$(docker compose ps --format '{{.Ports}}' | grep -oE '0\.0\.0\.0:[0-9]+' | sort -u | paste -sd,)" "$ports"
 

@@ -5,8 +5,16 @@ import { useT } from '@/core/i18n';
 import { useTheme } from '@/core/theme';
 import { alpha, bp, C, gradients, radius, space } from '@/design/tokens';
 import { Col, GradientBox, Icon, Row, Tap, Txt } from '@/ui/basic';
+import { useFollowOrders, useNewOrders } from '@/screens/orders/orders';
 import { Header } from './Header';
 import { destinations } from './screens';
+
+/** How many orders nobody has looked at yet, on the orders entry only. */
+function NewOrders({ of }: { of: string }) {
+  const count = useNewOrders();
+  if (of !== 'orders' || !count) return null;
+  return <View style={{ position: 'absolute', top: 2, end: 8, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: C.red600 }}><Txt size={10} weight="700" color="#FFFFFF">{count}</Txt></View>;
+}
 
 type NavProps = { index: number; onSelect: (i: number) => void };
 
@@ -25,6 +33,7 @@ function Rail({ index, onSelect }: NavProps) {
                 <Icon name={on ? d.selectedIcon : d.icon} color={color} />
               </View>
               <Txt v="labelSmall" weight={on ? '600' : '500'} color={color} center lines={2} style={{ marginTop: 4 }}>{d.label(t)}</Txt>
+              <NewOrders of={d.key} />
             </Tap>
           );
         })}
@@ -53,6 +62,7 @@ function Drawer({ index, onSelect, onClose }: NavProps & { onClose: () => void }
                   <Icon name={on ? d.selectedIcon : d.icon} color={on ? C.blue600 : theme.dark ? C.darkTextSecondary : C.gray500} />
                   <Txt v="mBodyLarge" weight={on ? '600' : '400'} color={on ? C.blue600 : theme.dark ? C.darkTextSecondary : C.gray700}>{d.label(t)}</Txt>
                 </Row>
+                <NewOrders of={d.key} />
               </Tap>
             );
           })}
@@ -67,6 +77,7 @@ export function Shell() {
   const { width, height } = useWindowDimensions();
   const [index, setIndex] = useState(0);
   const [drawer, setDrawer] = useState(false);
+  useFollowOrders();
   const landscape = width > height;
   const Current = destinations[index]!.Component;
   return (

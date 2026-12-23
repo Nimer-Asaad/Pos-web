@@ -50,3 +50,4 @@ migration-report.md
 # backups of the shop's data
 /backups/
 cookies.txt
+/images

@@ -27,6 +27,7 @@ services:
     mem_limit: 512m
     environment:
       DATABASE_URL: postgres://pos:${DB_PASSWORD}@db:5432/pos
+    volumes: [images:/app/images]
     depends_on:
       db: { condition: service_healthy }
 
@@ -54,4 +55,5 @@ services:
 
 volumes:
   data:
+  images:
   certificates:
