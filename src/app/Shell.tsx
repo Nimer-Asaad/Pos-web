@@ -85,7 +85,7 @@ export function Shell() {
       <Row style={{ flex: 1, alignItems: 'stretch' }}>
         {landscape ? <Rail index={index} onSelect={setIndex} /> : null}
         <Col flex={1} style={{ minWidth: 0 }}>
-          <Header onMenu={landscape ? undefined : () => setDrawer(true)} />
+          <Header onMenu={landscape ? undefined : () => setDrawer(true)} onOrders={() => setIndex(destinations.findIndex((d) => d.key === 'orders'))} />
           <View role="main" style={{ flex: 1, minHeight: 0, margin: bp.isCompact(width) ? space.sm : space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card, overflow: 'hidden' }}>
             <Current key={index} onNavigate={setIndex} />
           </View>

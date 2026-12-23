@@ -6,6 +6,7 @@ import { useSettings } from '@/core/settings';
 import { useTheme } from '@/core/theme';
 import { hasServer, isOnline, onOnline } from '@/data/api';
 import { C, radius, space } from '@/design/tokens';
+import { useNewOrders } from '@/screens/orders/orders';
 import { Button, Col, Icon, Row, StatusBadge, Tap, Txt, type IconName } from '@/ui/basic';
 import { RadioTile } from '@/ui/forms';
 import { AlertDialog, showDialog } from '@/ui/overlay';
@@ -37,7 +38,16 @@ function Connection() {
   return online ? <StatusBadge kind="success" label={tr('متصل', 'Online')} icon="check_circle" /> : <StatusBadge kind="error" label={tr('غير متصل', 'Offline')} icon="cloud_off_rounded" />;
 }
 
-export function Header({ onMenu }: { onMenu?: () => void }) {
+/** Shows from every screen, only while an order from the public shop waits. */
+function OrdersWaiting({ onPress }: { onPress: () => void }) {
+  const { tr } = useT();
+  const count = useNewOrders();
+  if (!count) return null;
+  const label = tr(`طلبات جديدة: ${count}`, `New orders: ${count}`);
+  return <Tap testID="orders-waiting" label={label} onPress={onPress} style={{ borderRadius: radius.md }}><StatusBadge kind="error" label={label} icon="shopping_cart" /></Tap>;
+}
+
+export function Header({ onMenu, onOrders }: { onMenu?: () => void; onOrders: () => void }) {
   const theme = useTheme();
   const { t, tr } = useT();
   const { themeMode, setThemeMode } = useSettings();
@@ -49,6 +59,7 @@ export function Header({ onMenu }: { onMenu?: () => void }) {
         <Txt v="caption" color={theme.sub} lines={1}>{tr('إدارة متكاملة للمبيعات والمخزون', 'Complete Sales & Inventory Management')}</Txt>
       </Col>
       <Row style={{ marginStart: 16 }} gap={8}>
+        <OrdersWaiting onPress={onOrders} />
         {onMenu ? null : <Connection />}
         {onMenu ? null : <StatusBadge kind="info" label={tr('المتجر الرئيسي', 'Main Store')} icon="store" />}
         <View style={{ width: 0 }} />
